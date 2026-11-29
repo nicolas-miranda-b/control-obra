@@ -44,6 +44,22 @@ def test_build_escribe_las_salidas(tmp_path: Path) -> None:
     assert resumen["decisiones"]["recomendada"] == min(decisiones, key=lambda d: int(d["costo_final_bs"]))["id"]
 
 
+def test_otra_corrida_no_pisa_las_salidas_del_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Con --rapido (u otra semilla u otro corte) y sin carpetas, nada va a outputs/ ni a docs/img/."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "README.md").write_text("<!-- cifras:inicio -->\n<!-- cifras:fin -->\n", encoding="utf-8")
+    for comando in ("build", "report", "export-web"):
+        assert main([comando, "--rapido", "--semilla", "7"]) == 0
+    otra = tmp_path / "corridas" / "semilla-7_corte-40_rapido"
+    assert (otra / "outputs" / "resumen.json").exists()
+    assert (otra / "img" / "gantt.png").exists()
+    assert (otra / "web" / "obra.json").exists()
+    assert not (tmp_path / "outputs").exists()
+    assert not (tmp_path / "docs").exists()
+    # El reporte enlaza las figuras de su propia corrida.
+    assert "](../img/gantt.png)" in (otra / "outputs" / "reporte.md").read_text(encoding="utf-8")
+
+
 def test_report_escribe_figuras_y_no_toca_el_readme(tmp_path: Path) -> None:
     readme = tmp_path / "README.md"
     readme.write_text("<!-- cifras:inicio -->\n<!-- cifras:fin -->\n", encoding="utf-8")

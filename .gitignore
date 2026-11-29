@@ -20,3 +20,6 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+
+# Corridas con otra semilla, otro corte o --rapido (python -m obra ... sin --salidas)
+corridas/
