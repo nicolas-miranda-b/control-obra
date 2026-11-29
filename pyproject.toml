@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "obra"
+version = "1.0.0"
+description = "Control de una obra en Santa Cruz de la Sierra: CPM propio, valor ganado con earned schedule, curva S, dos decisiones (acelerar o renegociar un suministro) recalculadas desde el corte, Monte Carlo PERT, línea base y validación contra la obra simulada hasta el final. Datos simulados."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nicolás Miranda Bastos" }]
+keywords = ["cpm", "earned-value", "earned-schedule", "monte-carlo", "pert", "construction", "santa-cruz", "bolivia"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Natural Language :: Spanish",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "numpy==2.5.5",
+    "networkx==3.7",
+    "matplotlib==3.11.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    # networkx no trae tipos; mypy estricto los toma de typeshed.
+    "types-networkx==3.6.1.20261108",
+]
+
+[project.scripts]
+obra = "obra.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/nicolas-miranda-b/proyecto-3"
+Repository = "https://github.com/nicolas-miranda-b/proyecto-3"
+"Demo interactiva" = "https://nicolas-miranda-b.github.io/proyectos/obra/"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/obra"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "PT", "NPY", "RUF"]
+# Textos en español: «×», «−», «²» y comillas tipográficas son a propósito.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
