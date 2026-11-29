@@ -164,6 +164,16 @@ presupuesto ganado, con la EAC recomendada, y termina en esa EAC.
 gastos generales (Bs 40.000 por semana) y *M* la multa (Bs 60.000 por semana de atraso). Una semana
 menos de obra ahorra $G + M$ si la obra está atrasada y solo *G* si no.
 
+Con el cronograma (la duración más probable de cada partida), *S* es un número. Con el riesgo de lo
+que falta es una variable aleatoria, y lo que se compara es el **costo final esperado**:
+
+```math
+E[\text{costo final}] = EAC + \text{costo de la decisión} + G \cdot E[S] + M \cdot E[\max(0,\ S - S_c)]
+```
+
+con *E[S]* y el atraso esperado del Monte Carlo del paso 8, con las mismas extracciones para todas
+las opciones y para todos los puntos de las curvas de aceleración.
+
 ## 6. Acelerar (crashing)
 
 Cada partida acelerable tiene un máximo de semanas y un costo por semana (segunda cuadrilla, horas
@@ -181,16 +191,22 @@ En cada tramo:
 4. Se repite hasta que ningún grupo adelanta el fin.
 
 Sale la **curva tiempo-costo**: semanas ganadas, costo acumulado y costo por semana de cada tramo,
-con la marca de cuándo cambió la ruta crítica. Se acelera hasta el punto de **menor costo final**:
-se miran el final de cada tramo y cada vez que el fin cruza una semana entera (la multa y los gastos
-generales cambian por semana), y el fin de cada punto se recalcula con el CPM.
+con la marca de cuándo cambió la ruta crítica. Los puntos candidatos son el final de cada tramo y
+cada vez que el fin cruza una semana entera (la multa y los gastos generales cambian por semana); el
+fin de cada punto se recalcula con el CPM. Se acelera hasta el punto de **menor costo final
+esperado** (paso 5): con el riesgo, el cronograma que llega justo a la fecha contractual paga multa en
+casi todas las corridas, y conviene seguir acelerando mientras lo que baja la multa esperada pague
+la aceleración. Una grilla 20 veces más fina en la curva del caso da un óptimo apenas Bs 71 más
+barato, así que los candidatos alcanzan. El punto de menor costo final con el cronograma solo
+(`Curva.mejor_cronograma`) se informa como referencia.
 
 ## 7. Renegociar el suministro, y combinar
 
 Pagar un adelanto al proveedor del ascensor a cambio de despacho prioritario: lo que le falta a la
 fabricación baja 6 semanas (deja al menos una) y la partida cuesta Bs 95.000 más. La obra puede ganar
 menos que la entrega si aparece otra ruta crítica. **Combinar** es renegociar y, sobre ese
-cronograma, acelerar con la regla del paso 6. Se recomienda la opción de menor costo final.
+cronograma, acelerar con la regla del paso 6. Se recomienda la opción de menor costo final
+esperado.
 
 ## 8. Riesgo: Monte Carlo PERT (`montecarlo.py`)
 
@@ -217,10 +233,11 @@ semilla fija; en cada una, el CPM de lo que falta (vectorizado). Salen:
 - la probabilidad de terminar a tiempo, $P(T \le S_c)$, y los percentiles de la semana de fin;
 - el **índice de criticidad**: la fracción de corridas en que cada partida es crítica;
 - el **costo esperado**: $E[G \cdot S + M \cdot \max(0, S - S_c)]$ más el costo directo y el de la
-  decisión, también para cada punto de las curvas de aceleración (hasta dónde conviene acelerar con
-  riesgo, y cuánto cuesta llegar a un 80 % de probabilidad de cumplir).
+  decisión, también para cada punto de las curvas de aceleración: es el que elige hasta dónde
+  acelerar (paso 6) y la opción recomendada, y da cuánto cuesta llegar a un 80 % de probabilidad de
+  cumplir.
 
-## 9. Línea base y validación (`linea_base.py`, `validacion.py`)
+## 9. Referencia sin valor ganado y validación (`linea_base.py`, `validacion.py`)
 
 **Las reglas de la obra:** costo final = $BAC + (AC - EV)$ («presupuesto más los sobrecostos de
 hoy», que es la $EAC_2$) y fin = $AT / (EV/BAC)$ (la proyección lineal del avance físico). Si el
@@ -243,18 +260,29 @@ probabilidad 0,15 en las partidas que dependen de un suministro. Métricas, con 
 cada réplica y se mira en qué fracción de las obras la fecha real queda por debajo de su mediana
 (lo ideal: 50 %) y de su P80 (lo ideal: 80 %).
 
+**Lo que no se valida:** el resultado de las decisiones. El simulador no acelera ni renegocia, así
+que la validación mide los pronósticos de la obra tal como va, no el ahorro de la recomendada.
+
 ## 10. Sensibilidad (`sensibilidad.py`)
 
-Un supuesto a la vez, volviendo a elegir entre las cuatro opciones con el punto de aceleración que
-mejor convenga: la multa (×0 a ×2), los gastos generales, el costo de acelerar y el de renegociar
-(×0,5 a ×1,5) y las semanas que gana la entrega al renegociar (2 a 8). El **quiebre** es el valor
-en que otra opción pasa a costar menos que la recomendada: se busca en una grilla de 0,02 (0,5
-semanas para la renegociación) entre ×0 y ×3 (hasta ×2 en semanas) y se afina por bisección.
+Un supuesto a la vez, volviendo a elegir entre las cuatro opciones por costo final esperado, con el
+punto de aceleración que mejor convenga: la multa (×0 a ×2), los gastos generales, el costo de
+acelerar y el de renegociar (×0,5 a ×1,5) y las semanas que gana la entrega al renegociar (2 a 8).
+Los cuatro primeros no cambian ningún cronograma: el costo esperado de cada punto sale de su *E[S]*
+y su atraso esperado, ya calculados. Las semanas de la renegociación cambian la curva de la
+combinación: se recalcula, con su Monte Carlo.
+
+El **quiebre** es el valor en que otra opción pasa a costar menos que la recomendada, o en que deja
+de convenir acelerar: «renegociar y acelerar» sin aceleración es «renegociar», cuesta lo mismo, y
+el desempate elige la que hace menos. Ese empate cuenta como cambio de decisión (se marca «deja de
+acelerar»). Se busca en una grilla de 0,02 (0,5 semanas para la renegociación) entre ×0 y ×3 (hasta
+×2 en semanas) y se afina por bisección.
 
 ## 11. Figuras
 
-Paleta para daltonismo: azul `#257de0`, naranja `#f47230` y aqua `#00b894`, en ese orden. Validada
-con todos los pares: ΔE ≥ 10,8 con protanopia, deuteranopia y tritanopia, y ≥ 23 con visión
-normal. El naranja y el aqua no llegan a 3:1 de contraste sobre blanco, así que cada serie lleva
+Paleta para daltonismo: azul `#257de0`, naranja `#f47230` y aqua `#00b894`, en ese orden. Con todos
+los pares, la distancia mínima es ΔE 10,8 con protanopia, deuteranopia o tritanopia (azul y aqua con
+tritanopia) y 23 con visión normal: ΔE en OKLab ×100, con la simulación de Machado, Oliveira y
+Fernandes (2009) a severidad 1. Lo calcula `tests/test_paleta.py`. El naranja y el aqua no llegan a 3:1 de contraste sobre blanco, así que cada serie lleva
 también su marcador y su rótulo directo, y la línea base y lo proyectado se distinguen por relleno
 (gris y rayado), no solo por color. Ninguna figura usa dos ejes verticales.

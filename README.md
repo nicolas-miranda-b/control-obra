@@ -6,7 +6,8 @@ Un caso de decisión, no solo un tablero: un edificio de departamentos en Santa 
 (Bolivia), con su cronograma por el método de la ruta crítica, su avance medido con valor ganado y
 *earned schedule*, dos decisiones que se pueden tomar a mitad de obra (acelerar partidas críticas o
 renegociar un suministro) comparadas en costo final y fecha de entrega, un Monte Carlo que les pone
-riesgo y una validación contra la obra simulada hasta el final.
+riesgo y con el que se elige hasta dónde acelerar, y una validación de los pronósticos contra la obra
+simulada hasta el final.
 
 > **Datos simulados.** La obra, su avance semana a semana, sus costos reales, la lluvia y los
 > atrasos de los suministros son **simulados** con una semilla fija; el presupuesto, las
@@ -24,14 +25,16 @@ progress and actual cost are simulated with a fixed seed (rain, crew productivit
 late lift delivery). At the status date the case computes earned value (SPI, CPI, three EAC formulas)
 and earned schedule, reschedules the remaining work with CPM, and compares two decisions — crashing
 critical activities along a cost-time curve, or paying the lift supplier to expedite delivery — and
-their combination, on final cost (direct cost, site overheads and delay penalties) and completion
-week. A 5,000-run PERT Monte Carlo gives the chance of meeting the contract date and each activity's
-criticality index. Because the future is simulated, every forecast is validated against the
-simulated project run to the end and across 200 simulated projects. `make reproducir` regenerates
-every number, sentence and figure below.
+their combination, on expected final cost (direct cost, site overheads and delay penalties): a
+5,000-run PERT Monte Carlo of the remaining work decides how far to crash, and gives the chance of
+meeting the contract date and each activity's criticality index. Because the future is simulated,
+the forecasts of the project as it stands (final cost, finish date and Monte Carlo coverage) are
+validated against the simulated project run to the end and across 200 simulated projects; the
+outcome of the decisions is not, because the simulator does not crash or renegotiate. `make
+reproducir` regenerates every number, sentence and figure below.
 
 <!-- cifras-ingles:inicio -->
-**Recommendation** (seed 20261129; simulated progress, costs and delays; amounts in bolivianos): at week 40 (28 November 2026) the building is 3.8 weeks late and over budget (SPI 0.88, CPI 0.92). Doing nothing, it costs Bs 21.72 million in direct cost (EAC = BAC / CPI, the best formula in a 200-project validation) and finishes in week 78, 6 weeks past the contract date (week 72), because the lift supplier announced a late delivery. The best option is **renegotiating the lift delivery and crashing the finishing works**: it costs Bs 182,641, moves completion to week 72 and lowers the final cost (direct cost, site overheads and delay penalties) from Bs 25,202,971 to Bs 24,785,612, saving Bs 417,359. Risk tempers it: in a 5,000-run PERT Monte Carlo the chance of meeting the contract date is 2 %, with a median finish in week 74.
+**Recommendation** (seed 20261129; simulated progress, costs and delays; amounts in bolivianos): at week 40 (28 November 2026) the building is 3.8 weeks late and over budget (SPI 0.88, CPI 0.92). Doing nothing, it costs Bs 21.72 million in direct cost (EAC = BAC / CPI, the best formula in a 200-project validation) and finishes in week 78, 6 weeks past the contract date (week 72), because the lift supplier announced a late delivery. The best option, chosen by expected cost in a 5,000-run PERT Monte Carlo of the remaining work, is **renegotiating the lift delivery and crashing the finishing works**: it costs Bs 208,108, moves the scheduled completion to week 72 and lowers the expected final cost (direct cost, site overheads and delay penalties) from Bs 25,312,151 to Bs 24,979,691, saving Bs 332,460. It does not secure the contract date: the chance of meeting it is 6 %, with a median finish in week 74; what it cuts is the expected penalty.
 <!-- cifras-ingles:fin -->
 
 ## La pregunta
@@ -50,43 +53,44 @@ semana, qué la mueve y con qué riesgo.
 <!-- cifras:inicio -->
 Semilla 20261129. Montos en **Bs**; tiempo en **semanas de obra** (horizonte semanal). **La obra, su avance, sus costos y sus atrasos son simulados; presupuesto, plazos, multa y costos de acelerar, supuestos.**
 
-**Renegociar la entrega del ascensor y acelerar contrapisos y carpetas (A19) 1,9 semanas.** Cuesta Bs 182.641 (Bs 95.000 la renegociación y Bs 87.641 acelerar), adelanta el fin del cronograma de la semana 78 a la **72** (la fecha contractual); con el riesgo de lo que falta, la mediana es la semana 74. Baja el costo final de Bs 25.202.971 a **Bs 24.785.612**: Bs 417.359 menos, porque ahorra 6 semanas de gastos generales (Bs 240.000) y 6 semanas de multa (Bs 360.000).
+**Renegociar la entrega del ascensor y acelerar contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas.** Cuesta Bs 208.108 (Bs 95.000 la renegociación y Bs 113.108 acelerar) y adelanta el fin del cronograma de la semana 78 a la **72** (la fecha contractual). Con el riesgo de lo que falta (Monte Carlo de 5.000 corridas), el costo final esperado baja de Bs 25.312.151 a **Bs 24.979.691**: **Bs 332.460 menos**, porque en promedio la obra termina 5,4 semanas antes (Bs 216.232 de gastos generales) y paga 5,4 semanas menos de multa (Bs 324.336). Termina a tiempo en el 6,2 % de las corridas, con la mediana en la semana 74: no asegura la fecha contractual, achica la multa esperada.
 
 **Cómo va (semana 40, 28 de noviembre de 2026).** Va 3,8 semanas atrasada (earned schedule) y un 9,3 % por encima del presupuesto de lo hecho: **SPI 0,88 y CPI 0,92**. Hizo el 49,4 % de la obra (en Bs de presupuesto) cuando la línea base decía 56,3 %, y gastó Bs 10.721.574 en lo que estaba presupuestado en Bs 9.811.958.
 
 **Cuánto va a costar y cuándo termina, sin decidir nada.** Costo directo final: **Bs 21,72 millones** (EAC 1 = BAC / CPI, la fórmula que mejor acierta en la validación), Bs 1.842.971 más que el presupuesto. Fin: **semana 78 (21 de agosto de 2027)** según earned schedule, 6 semanas después de la fecha contractual (semana 72); la replanificación CPM, que ya sabe del atraso del ascensor, da la semana 78. La ruta crítica de lo que falta es ascensores: fabricación e importación (A26), ascensores: montaje y puesta en marcha (A27) y limpieza final y entrega (A30).
 
-**Por qué.** **Acelerar sola** acorta ascensores: montaje y puesta en marcha (A27) 1,4 semanas por Bs 79.482 y lleva el fin del cronograma de 77,4 a 76,0 semanas: de la semana 78 a la 76. No da para más: la ruta crítica pasa por ascensores: fabricación e importación (A26) y limpieza final y entrega (A30), que no se aceleran: acelerando todo lo posible, el fin se adelanta como mucho 2 semanas. **Renegociar sola** cuesta Bs 95.000 y adelanta la entrega del ascensor 6 semanas, pero la obra gana 3,5 semanas (semana 74): aparece otra ruta crítica, la de contrapisos y carpetas (A19), pisos y revestimientos cerámicos (A22) y pintura interior (A25). **La combinación** renegocia y, con el ascensor fuera de la ruta crítica, acelera contrapisos y carpetas (A19) 1,9 semanas por Bs 87.641, hasta la semana 72. Ahí deja de convenir: la semana siguiente costaría Bs 45.000 (acelerando contrapisos y carpetas (A19)) y ahorraría Bs 40.000 (ya no hay multa: solo gastos generales).
+**Por qué.** **Acelerar sola** acorta ascensores: montaje y puesta en marcha (A27) 2 semanas por Bs 110.000 y lleva el fin del cronograma de 77,4 a 75,4 semanas: de la semana 78 a la 76. No da para más: la ruta crítica pasa por ascensores: fabricación e importación (A26) y limpieza final y entrega (A30), que no se aceleran: acelerando todo lo posible, el fin se adelanta como mucho 2 semanas. **Renegociar sola** cuesta Bs 95.000 y adelanta la entrega del ascensor 6 semanas, pero la obra gana 3,5 semanas (semana 74): aparece otra ruta crítica, la de contrapisos y carpetas (A19), pisos y revestimientos cerámicos (A22) y pintura interior (A25). **La combinación** renegocia y, con el ascensor fuera de la ruta crítica, acelera contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas por Bs 113.108: el cronograma termina en la semana 72 (71,4), el punto de la curva de menor costo final esperado. Ahí deja de convenir: llevar el cronograma a la semana 71 costaría Bs 44.968 más (hay que acelerar pintura interior (A25) y ascensores: montaje y puesta en marcha (A27) a la vez) y bajaría los gastos generales y la multa esperados solo Bs 39.924.
 
-**Las cuatro opciones, recalculando el CPM desde el corte:**
+**Las cuatro opciones, recalculando el CPM desde el corte y con el riesgo de lo que falta (Monte Carlo de 5.000 corridas):**
 
 |  | No hacer nada | Acelerar partidas críticas | Renegociar el ascensor | **Renegociar y acelerar** |
 | --- | ---: | ---: | ---: | ---: |
-| Semana de fin (cronograma) | 78 | 76 | 74 | 72 |
-| Fecha de fin | 21 de agosto de 2027 | 7 de agosto de 2027 | 24 de julio de 2027 | 10 de julio de 2027 |
-| Semanas de atraso sobre el contrato | 6 | 4 | 2 | 0 |
-| Costo de la decisión | Bs 0 | Bs 79.482 | Bs 95.000 | Bs 182.641 |
-| Costo directo (EAC + decisión) | Bs 21.722.971 | Bs 21.802.454 | Bs 21.817.971 | Bs 21.905.612 |
-| Gastos generales | Bs 3.120.000 | Bs 3.040.000 | Bs 2.960.000 | Bs 2.880.000 |
-| Multa | Bs 360.000 | Bs 240.000 | Bs 120.000 | Bs 0 |
-| **Costo final** | **Bs 25.202.971** | **Bs 25.082.454** | **Bs 24.897.971** | **Bs 24.785.612** |
-| Ahorro frente a no hacer nada | Bs 0 | Bs 120.518 | Bs 305.000 | Bs 417.359 |
-| Probabilidad de cumplir el contrato (Monte Carlo) | 0,0 % | 0,0 % | 0,0 % | 2,4 % |
-| Semana de fin: mediana y P80 (Monte Carlo) | 79 y 80 | 78 y 78 | 76 y 77 | 74 y 75 |
-| Costo final esperado (Monte Carlo) | Bs 25.312.151 | Bs 25.245.954 | Bs 25.092.411 | Bs 24.994.404 |
+| Costo de la decisión | Bs 0 | Bs 110.000 | Bs 95.000 | Bs 208.108 |
+| Semana de fin del cronograma | 78 | 76 | 74 | 72 |
+| Fecha de fin del cronograma | 21 de agosto de 2027 | 7 de agosto de 2027 | 24 de julio de 2027 | 10 de julio de 2027 |
+| Probabilidad de cumplir el contrato | 0,0 % | 0,0 % | 0,0 % | 6,2 % |
+| Semana de fin: mediana y P80 | 79 y 80 | 77 y 78 | 76 y 77 | 74 y 74 |
+| Costo directo (EAC + decisión) | Bs 21.722.971 | Bs 21.832.971 | Bs 21.817.971 | Bs 21.931.079 |
+| Gastos generales esperados | Bs 3.163.672 | Bs 3.085.520 | Bs 3.037.776 | Bs 2.947.440 |
+| Multa esperada | Bs 425.508 | Bs 308.280 | Bs 236.664 | Bs 101.172 |
+| **Costo final esperado** | **Bs 25.312.151** | **Bs 25.226.771** | **Bs 25.092.411** | **Bs 24.979.691** |
+| Ahorro esperado frente a no hacer nada | Bs 0 | Bs 85.380 | Bs 219.740 | Bs 332.460 |
+| Costo final si todo sale según el cronograma | Bs 25.202.971 | Bs 25.112.971 | Bs 24.897.971 | Bs 24.811.079 |
 
-**Con riesgo.** El cronograma de cada partida es su duración más probable, no su mediana: con el riesgo de lo que falta (Monte Carlo de 5.000 corridas), renegociar y acelerar termina a tiempo en el **2,4 %** de las corridas; la mediana es la semana 74 y el P80, la 75. Con el riesgo a la vista conviene acelerar algo más: hasta Bs 113.108 de aceleración (cronograma en la semana 72) el costo esperado baja a Bs 24.979.691 y la probabilidad de cumplir sube a 6,2 %. Llegar a un 80 % de probabilidad de cumplir cuesta Bs 323.138 de aceleración (cronograma en la semana 70) y sube el costo esperado Bs 47.110 sobre el óptimo: un seguro contra la multa.
+**Por qué con riesgo.** El cronograma de cada partida es su duración más probable, no su mediana, y la cola del riesgo va hacia después: renegociar y acelerar termina a tiempo en el **6,2 %** de las corridas; la mediana y el P80 caen en la semana 74. Elegida solo con el cronograma, renegociar y acelerar pararía en Bs 87.641 de aceleración, con el cronograma en la semana 72 (justo la fecha contractual): costaría Bs 24.785.612 si todo saliera según lo más probable, pero cumpliría en el 2,4 % de las corridas y su costo esperado sería Bs 24.994.404, Bs 14.713 más que el de la recomendada. Llegar a un 80 % de probabilidad de cumplir cuesta Bs 323.138 de aceleración (cronograma en la semana 70) y sube el costo esperado Bs 47.110 sobre el óptimo: un seguro contra la multa.
 
-**Qué la cambiaría.** El quiebre más cercano: si acelerar costara 2,35 veces lo supuesto (+135 %), conviene renegociar el ascensor. Además, si el proveedor del ascensor adelanta la entrega menos de 0,9 semanas (en vez de 6 semanas), conviene acelerar partidas críticas en lugar de renegociar y acelerar; si la multa fuera menor que Bs 2.641 por semana (es Bs 60.000), conviene renegociar el ascensor. Ningún otro supuesto la cambia en el rango probado (ver «Sensibilidad»).
+**Qué la cambiaría.** El quiebre más cercano: si acelerar costara 2,23 veces lo supuesto (+123 %), conviene renegociar el ascensor sin acelerar. Además, si el proveedor del ascensor adelanta la entrega menos de 1,6 semanas (en vez de 6 semanas), conviene acelerar partidas críticas en lugar de renegociar y acelerar; si la multa fuera menor que Bs 4.819 por semana (es Bs 60.000), conviene renegociar el ascensor sin acelerar. Ningún otro supuesto la cambia en el rango probado (ver «Sensibilidad»).
 <!-- cifras:fin -->
 
-![Costo de adelantar cada semana y costo final de cada opción](docs/img/decisiones.png)
+![Costo de adelantar cada semana y costo final esperado de cada opción](docs/img/decisiones.png)
 
 A la izquierda, cada escalón es un tramo de la curva de aceleración: cuánto cuesta adelantar una
-semana el fin de la obra. Mientras queda por debajo de la línea punteada (lo que ahorra una semana:
-gastos generales y, si hay atraso, multa), conviene; cuando aparece una segunda ruta crítica hay que
-acelerar dos frentes a la vez y el escalón salta. A la derecha, el costo final y la semana de fin de
-las cuatro opciones.
+semana el fin del cronograma. La línea punteada es lo que ahorra esa semana si todo sale según el
+cronograma (gastos generales y, si hay atraso, multa); cuando aparece una segunda ruta crítica hay
+que acelerar dos frentes a la vez y el escalón salta. Con el riesgo, el cronograma que llega justo a
+la fecha contractual paga multa en casi todas las corridas, así que la línea vertical, el punto de
+menor costo esperado, puede quedar más allá de donde cruza la punteada. A la derecha, el costo final
+esperado y la semana de fin del cronograma de las cuatro opciones.
 
 ## Recorrido de 3 minutos
 
@@ -100,7 +104,8 @@ las cuatro opciones.
 5. **Con qué riesgo (30 s).** Mira el histograma del Monte Carlo (`docs/img/montecarlo.png`) y la
    criticidad (`docs/img/criticidad.png`).
 6. **Cuánto creerle (30 s).** Mira la validación (`docs/img/validacion.png`): qué fórmula acierta
-   contra la obra simulada hasta el final, y lee el párrafo de [Línea base](#línea-base-las-reglas-de-la-obra).
+   contra la obra simulada hasta el final, y lee el párrafo de
+   [Referencia sin valor ganado](#referencia-sin-valor-ganado-las-reglas-de-la-obra).
 
 ## Datos y licencias
 
@@ -162,11 +167,12 @@ No hay datos de terceros: todo el repositorio, código y datos, va bajo la licen
    planificado. Da la fecha de fin, la holgura de cada partida y la nueva ruta crítica.
 5. **Las dos decisiones**, recalculando el CPM desde el corte: **acelerar** por la curva tiempo-costo
    (siempre la combinación de partidas críticas más barata por semana que adelanta) hasta el punto de
-   menor costo final, y **renegociar** el ascensor (la entrega llega antes y la partida cuesta más). Y
-   la combinación.
+   menor costo final esperado, y **renegociar** el ascensor (la entrega llega antes y la partida
+   cuesta más). Y la combinación. Gana la opción de menor costo final esperado.
 6. **Riesgo.** Monte Carlo de 5.000 corridas con duraciones PERT (beta) en lo que falta, con las
-   mismas extracciones para cada decisión: probabilidad de cumplir el contrato, percentiles de la
-   fecha de fin, índice de criticidad y costo esperado.
+   mismas extracciones para cada decisión y para cada punto de las curvas de aceleración: costo
+   esperado (el que elige en el paso 5), probabilidad de cumplir el contrato, percentiles de la fecha
+   de fin e índice de criticidad.
 
 Las fórmulas, con el lugar del código donde está cada una, en [`docs/metodo.md`](docs/metodo.md).
 
@@ -202,7 +208,7 @@ Las tres fórmulas de EAC (costo directo final estimado), con lo que falta gasta
 | EAC 2 = AC + (BAC − EV) | lo que falta cuesta lo presupuestado | Bs 20.789.616 | Bs 10.068.042 | −Bs 909.616 |
 | EAC 3 = AC + (BAC − EV) / (CPI × SPI) | lo que falta cuesta como lo hecho y el atraso lo encarece | Bs 23.266.662 | Bs 12.545.088 | −Bs 3.386.662 |
 
-**Cuál recomiendo y por qué: EAC 1 = BAC / CPI.** Es la de menor error en las 200 obras simuladas de la validación, en los cortes de las semanas 30, 40 y 50 (error absoluto medio 2,0 %, contra 3,3 % de la EAC 2, 10,0 % de la EAC 3). En esta obra el sobrecosto no es un accidente de las primeras partidas: sale del rendimiento de las cuadrillas, de la lluvia y de los precios, y sigue en lo que falta. La EAC 2 supone que no se repite y se queda corta (sesgo −3,2 %); la EAC 3 cobra el atraso dos veces, porque el atraso ya está en el CPI (sesgo +9,9 %). La EAC 1 se pasa un poco (+1,3 %): las primeras partidas, a la intemperie y con acero, tuvieron más sobrecosto que el promedio de lo que falta.
+**Cuál recomiendo y por qué: EAC 1 = BAC / CPI.** Es la de menor error en las 200 obras simuladas de la validación, en los cortes de las semanas 30, 40 y 50 (error absoluto medio 2,0 %, contra 3,3 % de la EAC 2, 10,0 % de la EAC 3). En las obras simuladas el sobrecosto no es un accidente de las primeras partidas: sale del rendimiento de las cuadrillas, de la lluvia y de los precios, y sigue en lo que falta. La EAC 2 supone que no se repite y se queda corta (sesgo −3,2 %); la EAC 3 cobra el atraso dos veces, porque el atraso ya está en el CPI (sesgo +9,9 %). La EAC 1 se pasa un poco (+1,3 %): las primeras partidas, a la intemperie y con acero, tuvieron más sobrecosto que el promedio de lo que falta. En la obra del caso, lo hecho va 9,3 % por encima del presupuesto y lo que faltaba terminó 4,0 % por encima: el sobrecosto siguió, pero menos que en lo hecho, y por eso en esta obra acierta mejor la regla (ver «Referencia sin valor ganado»).
 <!-- cifras-estado:fin -->
 
 ![Curva S: PV, EV y AC hasta el corte, y la proyección](docs/img/curva_s.png)
@@ -232,9 +238,10 @@ Lo que cuesta el tiempo: una semana más de obra cuesta Bs 40.000 de gastos gene
 
 | Decisión | Partida | Antes | Después | Costo |
 | --- | --- | ---: | ---: | ---: |
-| Acelerar partidas críticas | ascensores: montaje y puesta en marcha (A27) | 7,00 | 5,55 | Bs 79.482 |
+| Acelerar partidas críticas | ascensores: montaje y puesta en marcha (A27) | 7,00 | 5,00 | Bs 110.000 |
 | Renegociar el ascensor | ascensores: fabricación e importación (A26) | 28,45 | 22,45 | Bs 95.000 |
-| **Renegociar y acelerar** | contrapisos y carpetas (A19) | 7,00 | 5,05 | Bs 87.641 |
+| **Renegociar y acelerar** | contrapisos y carpetas (A19) | 7,00 | 5,00 | Bs 90.000 |
+| **Renegociar y acelerar** | pintura interior (A25) | 5,00 | 4,50 | Bs 23.108 |
 | **Renegociar y acelerar** | ascensores: fabricación e importación (A26) | 28,45 | 22,45 | Bs 95.000 |
 <!-- cifras-decisiones:fin -->
 
@@ -244,26 +251,26 @@ Lo que cuesta el tiempo: una semana más de obra cuesta Bs 40.000 de gastos gene
 | Decisión | A tiempo (semana ≤ 72) | P10 | Mediana | P80 | P90 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | No hacer nada | 0,0 % | semana 78 | semana 79 | semana 80 | semana 80 |
-| Acelerar partidas críticas | 0,0 % | semana 77 | semana 78 | semana 78 | semana 79 |
+| Acelerar partidas críticas | 0,0 % | semana 76 | semana 77 | semana 78 | semana 78 |
 | Renegociar el ascensor | 0,0 % | semana 75 | semana 76 | semana 77 | semana 77 |
-| **Renegociar y acelerar** | 2,4 % | semana 73 | semana 74 | semana 75 | semana 75 |
+| **Renegociar y acelerar** | 6,2 % | semana 73 | semana 74 | semana 74 | semana 75 |
 
 **Índice de criticidad** (% de las corridas en que la partida es crítica), sin decidir y con «renegociar y acelerar»; solo las que lo son en al menos el 1 % de las corridas:
 
 | Partida | Sin decidir | Renegociar y acelerar |
 | --- | ---: | ---: |
 | limpieza final y entrega (A30) | 100 % | 100 % |
-| ascensores: fabricación e importación (A26) | 99 % | 22 % |
-| ascensores: montaje y puesta en marcha (A27) | 99 % | 22 % |
-| estructura de los pisos 7 y 8 y losa de techo (A09) | 1 % | 78 % |
-| mampostería de los pisos 5 a 8 (A12) | 1 % | 78 % |
-| revoque interior de los pisos 5 a 8 (A18) | 1 % | 78 % |
-| contrapisos y carpetas (A19) | 1 % | 78 % |
-| pisos y revestimientos cerámicos (A22) | 1 % | 78 % |
-| pintura interior (A25) | 1 % | 77 % |
-| instalación eléctrica de los pisos 5 a 8 (A16) | 1 % | 74 % |
-| instalación sanitaria de los pisos 5 a 8 (A15) | 0 % | 4 % |
-| carpintería de madera: puertas y muebles (A23) | 0 % | 1 % |
+| ascensores: fabricación e importación (A26) | 99 % | 36 % |
+| ascensores: montaje y puesta en marcha (A27) | 99 % | 36 % |
+| estructura de los pisos 7 y 8 y losa de techo (A09) | 1 % | 64 % |
+| mampostería de los pisos 5 a 8 (A12) | 1 % | 64 % |
+| revoque interior de los pisos 5 a 8 (A18) | 1 % | 63 % |
+| contrapisos y carpetas (A19) | 1 % | 63 % |
+| pisos y revestimientos cerámicos (A22) | 1 % | 63 % |
+| instalación eléctrica de los pisos 5 a 8 (A16) | 1 % | 60 % |
+| pintura interior (A25) | 1 % | 55 % |
+| carpintería de madera: puertas y muebles (A23) | 0 % | 8 % |
+| instalación sanitaria de los pisos 5 a 8 (A15) | 0 % | 3 % |
 
 La obra simulada, sin decidir nada, termina en la semana 78: el percentil 2 del Monte Carlo de esa misma opción. El ascensor llegó en la fecha corregida y lo que siguió anduvo mejor que la mediana del riesgo. Es una sola obra: en las 200 de la validación, la fecha real queda por debajo de la mediana del Monte Carlo en el 50 % de los casos (ver «Validación»).
 <!-- cifras-riesgo:fin -->
@@ -272,7 +279,7 @@ La obra simulada, sin decidir nada, termina en la semana 78: el percentil 2 del 
 
 ![Índice de criticidad de lo que falta](docs/img/criticidad.png)
 
-## Línea base: las reglas de la obra
+## Referencia sin valor ganado: las reglas de la obra
 
 ¿Hace falta el valor ganado? Una obra que no lo usa estima el final con dos reglas: **«el costo
 final es el presupuesto más los sobrecostos de hoy»** y **«si a la semana 40 va por la mitad,
@@ -333,58 +340,60 @@ comparación se repite en 200 obras simuladas con la misma red y las mismas regl
 
 ## Sensibilidad
 
-Se mueve **un supuesto a la vez** y se vuelve a elegir entre las cuatro opciones, con el punto de
-aceleración que mejor convenga en cada escenario: la multa por semana de atraso (de ×0, sin multa, a
-×2), los gastos generales por semana, el costo de acelerar todas las partidas, el costo de
-renegociar y las semanas que de verdad gana la entrega si se renegocia (lo que promete el proveedor
-es justo el dato menos seguro). Los **quiebres** dicen con qué valor otra opción pasa a costar menos.
+Se mueve **un supuesto a la vez** y se vuelve a elegir entre las cuatro opciones por su costo final
+esperado, con el punto de aceleración que mejor convenga en cada escenario: la multa por semana de
+atraso (de ×0, sin multa, a ×2), los gastos generales por semana, el costo de acelerar todas las
+partidas, el costo de renegociar y las semanas que de verdad gana la entrega si se renegocia (lo que
+promete el proveedor es justo el dato menos seguro). Los **quiebres** dicen con qué valor otra opción
+pasa a costar menos o deja de convenir acelerar: si acelerar no paga, «renegociar y acelerar» queda
+igual a «renegociar» y la decisión cambia aunque las dos cuesten lo mismo.
 
 <!-- cifras-sensibilidad:inicio -->
-Moviendo un supuesto a la vez, «renegociar y acelerar» gana **en 23 de los 24 escenarios**.
+Moviendo un supuesto a la vez y eligiendo por costo final esperado, «renegociar y acelerar» gana **en 23 de los 24 escenarios**; en otro (multa por semana de atraso: Bs 0) deja de convenir acelerar y queda en «renegociar el ascensor», que cuesta lo mismo (ventaja de Bs 0). Costos finales esperados, en Bs:
 
 | Supuesto | Valor | Gana | ¿Cambia? | Ventaja de la recomendada | No hacer nada | Acelerar partidas críticas | Renegociar el ascensor | Renegociar y acelerar |
 | --- | ---: | --- | :-: | ---: | ---: | ---: | ---: | ---: |
-| Multa por semana de atraso | Bs 0 | Renegociar el ascensor | **sí** | Bs 0 | Bs 24.842.971 | Bs 24.827.454 | Bs 24.777.971 | Bs 24.777.971 |
-| Multa por semana de atraso | Bs 30.000 | Renegociar y acelerar | no | Bs 52.359 | Bs 25.022.971 | Bs 24.962.454 | Bs 24.837.971 | Bs 24.785.612 |
-| Multa por semana de atraso | Bs 60.000 (caso base) | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.897.971 | Bs 24.785.612 |
-| Multa por semana de atraso | Bs 90.000 | Renegociar y acelerar | no | Bs 172.359 | Bs 25.382.971 | Bs 25.202.454 | Bs 24.957.971 | Bs 24.785.612 |
-| Multa por semana de atraso | Bs 120.000 | Renegociar y acelerar | no | Bs 232.359 | Bs 25.562.971 | Bs 25.322.454 | Bs 25.017.971 | Bs 24.785.612 |
-| Gastos generales por semana | Bs 20.000 | Renegociar y acelerar | no | Bs 72.359 | Bs 23.642.971 | Bs 23.562.454 | Bs 23.417.971 | Bs 23.345.612 |
-| Gastos generales por semana | Bs 30.000 | Renegociar y acelerar | no | Bs 92.359 | Bs 24.422.971 | Bs 24.322.454 | Bs 24.157.971 | Bs 24.065.612 |
-| Gastos generales por semana | Bs 40.000 (caso base) | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.897.971 | Bs 24.785.612 |
-| Gastos generales por semana | Bs 50.000 | Renegociar y acelerar | no | Bs 132.359 | Bs 25.982.971 | Bs 25.842.454 | Bs 25.637.971 | Bs 25.505.612 |
-| Gastos generales por semana | Bs 60.000 | Renegociar y acelerar | no | Bs 152.359 | Bs 26.762.971 | Bs 26.602.454 | Bs 26.377.971 | Bs 26.225.612 |
-| Costo de acelerar (todas las partidas) | ×0,50 | Renegociar y acelerar | no | Bs 160.962 | Bs 25.202.971 | Bs 25.042.712 | Bs 24.897.971 | Bs 24.737.009 |
-| Costo de acelerar (todas las partidas) | ×0,75 | Renegociar y acelerar | no | Bs 134.269 | Bs 25.202.971 | Bs 25.062.583 | Bs 24.897.971 | Bs 24.763.702 |
-| Costo de acelerar (todas las partidas) | ×1,00 (caso base) | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.897.971 | Bs 24.785.612 |
-| Costo de acelerar (todas las partidas) | ×1,25 | Renegociar y acelerar | no | Bs 90.449 | Bs 25.202.971 | Bs 25.102.324 | Bs 24.897.971 | Bs 24.807.522 |
-| Costo de acelerar (todas las partidas) | ×1,50 | Renegociar y acelerar | no | Bs 68.539 | Bs 25.202.971 | Bs 25.122.195 | Bs 24.897.971 | Bs 24.829.432 |
-| Costo de renegociar el ascensor | Bs 47.500 | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.850.471 | Bs 24.738.112 |
-| Costo de renegociar el ascensor | Bs 71.250 | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.874.221 | Bs 24.761.862 |
-| Costo de renegociar el ascensor | Bs 95.000 (caso base) | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.897.971 | Bs 24.785.612 |
-| Costo de renegociar el ascensor | Bs 118.750 | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.921.721 | Bs 24.809.362 |
-| Costo de renegociar el ascensor | Bs 142.500 | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.945.471 | Bs 24.833.112 |
-| Semanas que gana la entrega del ascensor | 2 semanas | Renegociar y acelerar | no | Bs 105.000 | Bs 25.202.971 | Bs 25.082.454 | Bs 25.097.971 | Bs 24.977.454 |
-| Semanas que gana la entrega del ascensor | 4 semanas | Renegociar y acelerar | no | Bs 32.872 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.897.971 | Bs 24.865.100 |
-| Semanas que gana la entrega del ascensor | 6 semanas (caso base) | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.897.971 | Bs 24.785.612 |
-| Semanas que gana la entrega del ascensor | 8 semanas | Renegociar y acelerar | no | Bs 112.359 | Bs 25.202.971 | Bs 25.082.454 | Bs 24.897.971 | Bs 24.785.612 |
+| Multa por semana de atraso | Bs 0 | Renegociar el ascensor | **sí**, deja de acelerar | Bs 0 | Bs 24.886.643 | Bs 24.886.643 | Bs 24.855.747 | Bs 24.855.747 |
+| Multa por semana de atraso | Bs 30.000 | Renegociar y acelerar | no | Bs 44.974 | Bs 25.099.397 | Bs 25.072.631 | Bs 24.974.079 | Bs 24.929.105 |
+| Multa por semana de atraso | Bs 60.000 (caso base) | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.092.411 | Bs 24.979.691 |
+| Multa por semana de atraso | Bs 90.000 | Renegociar y acelerar | no | Bs 188.472 | Bs 25.524.905 | Bs 25.380.911 | Bs 25.210.743 | Bs 25.022.271 |
+| Multa por semana de atraso | Bs 120.000 | Renegociar y acelerar | no | Bs 290.844 | Bs 25.737.659 | Bs 25.535.051 | Bs 25.329.075 | Bs 25.038.231 |
+| Gastos generales por semana | Bs 20.000 | Renegociar y acelerar | no | Bs 67.552 | Bs 23.730.315 | Bs 23.684.011 | Bs 23.573.523 | Bs 23.505.971 |
+| Gastos generales por semana | Bs 30.000 | Renegociar y acelerar | no | Bs 90.136 | Bs 24.521.233 | Bs 24.455.391 | Bs 24.332.967 | Bs 24.242.831 |
+| Gastos generales por semana | Bs 40.000 (caso base) | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.092.411 | Bs 24.979.691 |
+| Gastos generales por semana | Bs 50.000 | Renegociar y acelerar | no | Bs 135.304 | Bs 26.103.069 | Bs 25.998.151 | Bs 25.851.855 | Bs 25.716.551 |
+| Gastos generales por semana | Bs 60.000 | Renegociar y acelerar | no | Bs 160.896 | Bs 26.893.987 | Bs 26.769.531 | Bs 26.611.299 | Bs 26.450.403 |
+| Costo de acelerar (todas las partidas) | ×0,50 | Renegociar y acelerar | no | Bs 227.179 | Bs 25.312.151 | Bs 25.171.771 | Bs 25.092.411 | Bs 24.865.232 |
+| Costo de acelerar (todas las partidas) | ×0,75 | Renegociar y acelerar | no | Bs 151.343 | Bs 25.312.151 | Bs 25.199.271 | Bs 25.092.411 | Bs 24.941.068 |
+| Costo de acelerar (todas las partidas) | ×1,00 (caso base) | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.092.411 | Bs 24.979.691 |
+| Costo de acelerar (todas las partidas) | ×1,25 | Renegociar y acelerar | no | Bs 84.443 | Bs 25.312.151 | Bs 25.254.271 | Bs 25.092.411 | Bs 25.007.968 |
+| Costo de acelerar (todas las partidas) | ×1,50 | Renegociar y acelerar | no | Bs 56.166 | Bs 25.312.151 | Bs 25.281.771 | Bs 25.092.411 | Bs 25.036.245 |
+| Costo de renegociar el ascensor | Bs 47.500 | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.044.911 | Bs 24.932.191 |
+| Costo de renegociar el ascensor | Bs 71.250 | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.068.661 | Bs 24.955.941 |
+| Costo de renegociar el ascensor | Bs 95.000 (caso base) | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.092.411 | Bs 24.979.691 |
+| Costo de renegociar el ascensor | Bs 118.750 | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.116.161 | Bs 25.003.441 |
+| Costo de renegociar el ascensor | Bs 142.500 | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.139.911 | Bs 25.027.191 |
+| Semanas que gana la entrega del ascensor | 2 semanas | Renegociar y acelerar | no | Bs 15.168 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.217.571 | Bs 25.202.403 |
+| Semanas que gana la entrega del ascensor | 4 semanas | Renegociar y acelerar | no | Bs 26.392 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.111.411 | Bs 25.085.019 |
+| Semanas que gana la entrega del ascensor | 6 semanas (caso base) | Renegociar y acelerar | no | Bs 112.720 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.092.411 | Bs 24.979.691 |
+| Semanas que gana la entrega del ascensor | 8 semanas | Renegociar y acelerar | no | Bs 172.748 | Bs 25.312.151 | Bs 25.226.771 | Bs 25.091.971 | Bs 24.919.223 |
 
-**Quiebres:** con qué valor otra opción pasa a costar menos que «renegociar y acelerar» (buscados entre ×0,0 y ×3,0 del caso base; las semanas de la renegociación, hasta el doble).
+**Quiebres:** con qué valor otra opción pasa a costar menos que «renegociar y acelerar», o deja de convenir acelerar (buscados entre ×0,0 y ×3,0 del caso base; las semanas de la renegociación, hasta el doble).
 
 | Supuesto | Hacia | Quiebre | Pasa a ganar |
 | --- | --- | ---: | --- |
-| Multa por semana de atraso | abajo | Bs 2.641 (×0,04) | Renegociar el ascensor |
+| Multa por semana de atraso | abajo | Bs 4.819 (×0,08) | Renegociar el ascensor sin acelerar |
 | Multa por semana de atraso | arriba | sin quiebre en un rango razonable | — |
 | Gastos generales por semana | abajo | sin quiebre en un rango razonable | — |
 | Gastos generales por semana | arriba | sin quiebre en un rango razonable | — |
 | Costo de acelerar (todas las partidas) | abajo | sin quiebre en un rango razonable | — |
-| Costo de acelerar (todas las partidas) | arriba | ×2,35 | Renegociar el ascensor |
+| Costo de acelerar (todas las partidas) | arriba | ×2,23 | Renegociar el ascensor sin acelerar |
 | Costo de renegociar el ascensor | abajo | sin quiebre en un rango razonable | — |
 | Costo de renegociar el ascensor | arriba | sin quiebre en un rango razonable | — |
-| Semanas que gana la entrega del ascensor | abajo | 0,9 semanas | Acelerar partidas críticas |
+| Semanas que gana la entrega del ascensor | abajo | 1,6 semanas | Acelerar partidas críticas |
 | Semanas que gana la entrega del ascensor | arriba | sin quiebre en un rango razonable | — |
 
-**El quiebre más cercano:** si acelerar costara 2,35 veces lo supuesto (+135 %), conviene renegociar el ascensor.
+**El quiebre más cercano:** si acelerar costara 2,23 veces lo supuesto (+123 %), conviene renegociar el ascensor sin acelerar.
 <!-- cifras-sensibilidad:fin -->
 
 ![Sensibilidad de la decisión recomendada](docs/img/sensibilidad.png)
@@ -397,10 +406,15 @@ Moviendo un supuesto a la vez, «renegociar y acelerar» gana **en 23 de los 24 
   sale sobre todo de causas que siguen (rendimiento, lluvia, precios), y por eso gana BAC / CPI. En
   una constructora real hay que validar con sus obras terminadas: si sus sobrecostos son accidentes
   que no se repiten, la regla de la obra (EAC 2) puede ser mejor.
-- **El cronograma es determinista y el riesgo va aparte.** El CPM usa la duración más probable de
-  cada partida; con la cola de la beta PERT a la derecha, la mediana del Monte Carlo cae después.
-  Una decisión que llega «justo» a la fecha contractual en el cronograma tiene pocas chances de
-  cumplirla: por eso se informa también hasta dónde acelerar con el riesgo a la vista.
+- **Las decisiones se eligen con el riesgo, y heredan sus límites.** El CPM usa la duración más
+  probable de cada partida; con la cola de la beta PERT a la derecha, la mediana del Monte Carlo cae
+  después, y una decisión que llega «justo» a la fecha contractual en el cronograma tiene pocas
+  chances de cumplirla. Por eso el punto de aceleración se elige por costo final esperado con el
+  Monte Carlo, que tiene los dos límites que siguen.
+- **Las decisiones no se validan contra la obra simulada.** El simulador no acelera ni renegocia: la
+  validación mide los pronósticos de la obra tal como va (costo final, fecha y cobertura del Monte
+  Carlo), no lo que pasaría al decidir. El ahorro esperado de la recomendada sale del CPM de lo que
+  falta y del Monte Carlo; simular la obra con la decisión aplicada sería el paso siguiente.
 - **El Monte Carlo trata a cada partida como independiente.** En la obra simulada hay un rendimiento
   común a todas (las mismas cuadrillas, la misma supervisión), así que la dispersión real es mayor:
   en la validación, la fecha real supera el P80 más veces que el 20 % que debería. Un factor común
@@ -416,7 +430,8 @@ Moviendo un supuesto a la vez, «renegociar y acelerar» gana **en 23 de los 24 
 - **Acelerar tiene costo lineal y un tope fijo por partida**, sin rendimientos decrecientes ni
   límites de espacio en obra (dos cuadrillas en el mismo piso se estorban). La aceleración se busca
   con una regla codiciosa (la combinación más barata por tramo, de hasta 3 frentes), no con un
-  óptimo global de programación lineal.
+  óptimo global de programación lineal; en una red chica de prueba da lo mismo que la búsqueda
+  exhaustiva, pero en la obra entera no está probado que sea el óptimo.
 - **La replanificación no inventa atrasos** que todavía no pasaron (lluvias futuras, esperas de
   suministro): en la validación se queda corta a mitad de obra. El Monte Carlo los agrega como riesgo.
 - **Sin flujo de caja ni costo financiero.** El adelanto al proveedor tiene un costo financiero que
@@ -462,7 +477,9 @@ make check        # ruff, formato, mypy estricto y pytest
 
 Opciones útiles: `--semilla N` simula otra obra; `--corte N` mira la obra en otra semana; `--rapido`
 usa 600 corridas y 24 obras en la validación (lo usan las pruebas). Con cualquiera de las tres, el
-README no se toca: solo la corrida por defecto da sus cifras.
+README, `outputs/` y `docs/img/` no se tocan: solo la corrida por defecto da sus cifras, y lo demás
+va a `corridas/semilla-N_corte-M/` (fuera de git), salvo que se indique otra carpeta con
+`--salidas`, `--figuras` o `--destino`.
 
 Todo es determinista: misma semilla, mismas cifras, y dos corridas seguidas dan archivos idénticos.
 La obra, el Monte Carlo y las réplicas usan generadores aparte derivados de la semilla, así que
@@ -478,6 +495,9 @@ su forma no es esta (la lista de rutas está en `src/obra/forma_obra.txt`). Conv
   la semana *n* es `proyecto.inicio` + 7(*n* − 1) + 5 días (o usar las `fecha_*` ya calculadas).
 - **Montos:** Bs enteros. **Fracciones** (avance, probabilidades, índices): entre 0 y 1, cuatro
   decimales.
+- **Costo final:** `costo_final` (y su desglose) es el de **si todo sale según el cronograma**;
+  `costo_esperado` y `ahorro_esperado`, los del Monte Carlo. La recomendada es la de menor
+  `costo_esperado`: es la cifra que conviene mostrar.
 - Lo que no aplica es `null` (la holgura de una partida terminada, el EV después del corte).
 
 ```text
@@ -535,8 +555,9 @@ decisiones: {
     id, nombre: texto, disponible: booleano,
     costo_final, costo_directo, costo_extra, gastos_generales, multa: entero,
     fin: semanas, semana_fin: entero, fecha_fin: "AAAA-MM-DD",
-    semanas_ganadas: entero, ahorro: entero,  # frente a no hacer nada
+    semanas_ganadas: entero, ahorro: entero,  # frente a no hacer nada, con el cronograma
     p_a_tiempo: fracción, p50, p80: semanas, costo_esperado: entero,   # Monte Carlo
+    ahorro_esperado: entero,                  # frente a no hacer nada, con el Monte Carlo
     ruta_critica: [id],
     cambios: [{ id, nombre, como: "acelerar" | "renegociar",
                 antes, despues: semanas que le faltan, costo: entero }]
@@ -596,8 +617,9 @@ supuestos: [{ nombre: texto, valor: número | texto | [número], unidad, tipo, d
 Para las tres vistas de la demo: el **Gantt** sale de `actividades` (barras de `inicio_base` a
 `fin_base` y de `inicio` a `fin`, partidas con `critica`, el corte en `corte.semana`); la **curva S**,
 de `semanas` (con `corte.semana` y `proyecto.semana_contractual` como líneas verticales); las
-**decisiones**, de `decisiones.opciones` (fecha contra costo final, `p_a_tiempo` y `cambios`) y, si
-se quiere mostrar la curva de aceleración, de `decisiones.aceleracion`.
+**decisiones**, de `decisiones.opciones` (fecha contra `costo_esperado`, `ahorro_esperado`,
+`p_a_tiempo` y `cambios`) y, si se quiere mostrar la curva de aceleración, de
+`decisiones.aceleracion`.
 
 ## Estructura
 
