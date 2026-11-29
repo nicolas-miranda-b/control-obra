@@ -156,6 +156,7 @@ def decisiones(res: Resultado) -> dict[str, Any]:
     dec = res.decisiones
     nada = dec.plan("nada")
     total_nada = dec.costo(nada).total
+    esperado_nada = dec.esperado(nada).total
     opciones = []
     for plan in dec.planes:
         cf = dec.costo(plan)
@@ -178,7 +179,8 @@ def decisiones(res: Resultado) -> dict[str, Any]:
                 "p_a_tiempo": _f(c.p_a_tiempo(res.contractual)),
                 "p50": _t(c.percentil(0.5)),
                 "p80": _t(c.percentil(0.8)),
-                "costo_esperado": round(dec.eac + plan.costo_extra + c.costo_tiempo(res.valor)),
+                "costo_esperado": round(dec.esperado(plan).total),
+                "ahorro_esperado": round(esperado_nada - dec.esperado(plan).total),
                 "ruta_critica": list(plan.programa.criticas),
                 "cambios": [
                     {

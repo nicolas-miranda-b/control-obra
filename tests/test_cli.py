@@ -31,17 +31,34 @@ def test_build_escribe_las_salidas(tmp_path: Path) -> None:
     )
     for nombre in nombres:
         assert (tmp_path / nombre).stat().st_size > 0
-    with (tmp_path / "actividades.csv").open(encoding="utf-8") as archivo:
+    with (tmp_path / "actividades.csv").open(encoding="utf-8-sig") as archivo:  # con BOM, para Excel
         actividades = list(csv.DictReader(archivo))
     assert len(actividades) == 30
     assert sum(int(a["presupuesto_bs"]) for a in actividades) == 19_880_000
     resumen = json.loads((tmp_path / "resumen.json").read_text(encoding="utf-8"))
     assert resumen["unidades"]["horizonte"] == "semanal"
     assert resumen["corte"]["semana"] == 40
-    with (tmp_path / "decisiones.csv").open(encoding="utf-8") as archivo:
+    assert (tmp_path / "decisiones.csv").read_bytes()[:3] == b"\xef\xbb\xbf"
+    with (tmp_path / "decisiones.csv").open(encoding="utf-8-sig") as archivo:
         decisiones = list(csv.DictReader(archivo))
     assert [d["id"] for d in decisiones] == ["nada", "acelerar", "renegociar", "combinar"]
-    assert resumen["decisiones"]["recomendada"] == min(decisiones, key=lambda d: int(d["costo_final_bs"]))["id"]
+    assert resumen["decisiones"]["recomendada"] == min(decisiones, key=lambda d: int(d["costo_esperado_bs"]))["id"]
+
+
+def test_otra_corrida_no_pisa_las_salidas_del_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Con --rapido (u otra semilla u otro corte) y sin carpetas, nada va a outputs/ ni a docs/img/."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "README.md").write_text("<!-- cifras:inicio -->\n<!-- cifras:fin -->\n", encoding="utf-8")
+    for comando in ("build", "report", "export-web"):
+        assert main([comando, "--rapido", "--semilla", "7"]) == 0
+    otra = tmp_path / "corridas" / "semilla-7_corte-40_rapido"
+    assert (otra / "outputs" / "resumen.json").exists()
+    assert (otra / "img" / "gantt.png").exists()
+    assert (otra / "web" / "obra.json").exists()
+    assert not (tmp_path / "outputs").exists()
+    assert not (tmp_path / "docs").exists()
+    # El reporte enlaza las figuras de su propia corrida.
+    assert "](../img/gantt.png)" in (otra / "outputs" / "reporte.md").read_text(encoding="utf-8")
 
 
 def test_report_escribe_figuras_y_no_toca_el_readme(tmp_path: Path) -> None:

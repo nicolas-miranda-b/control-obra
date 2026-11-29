@@ -2,11 +2,17 @@
 
 Cada subcomando corre el cálculo completo (unos segundos, determinista con la semilla) y
 escribe sus archivos, así ninguno depende de salidas viejas de otro.
+
+Solo la corrida por defecto (semilla y corte por defecto, sin ``--rapido``) escribe en
+``outputs/``, ``docs/img/`` y el README: con otra semilla, otro corte o ``--rapido``, lo que no se
+indica con ``--salidas``, ``--figuras`` o ``--destino`` va a ``corridas/<semilla>_<corte>/``
+(fuera de git), para no pisar las cifras versionadas.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from collections.abc import Sequence
@@ -42,17 +48,32 @@ def _argumentos() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"obra {__version__}")
     sub = parser.add_subparsers(dest="comando", required=True)
 
+    otra = f"; con otra semilla, otro corte o --rapido, {DIR_OTRAS}/<semilla>_<corte>/"
     build = sub.add_parser("build", parents=[comun], help="calcula todo y escribe outputs/")
-    build.add_argument("--salidas", type=Path, default=config.DIR_SALIDAS, help="carpeta de salida (%(default)s)")
+    build.add_argument("--salidas", type=Path, help=f"carpeta de salida ({config.DIR_SALIDAS}{otra})")
 
     report = sub.add_parser("report", parents=[comun], help="figuras en docs/img/, outputs/reporte.md y el README")
-    report.add_argument("--figuras", type=Path, default=config.DIR_FIGURAS, help="carpeta de figuras (%(default)s)")
-    report.add_argument("--salidas", type=Path, default=config.DIR_SALIDAS, help="carpeta del reporte (%(default)s)")
+    report.add_argument("--figuras", type=Path, help=f"carpeta de figuras ({config.DIR_FIGURAS}{otra})")
+    report.add_argument("--salidas", type=Path, help=f"carpeta del reporte ({config.DIR_SALIDAS}{otra})")
     report.add_argument("--readme", type=Path, default=Path("README.md"), help="README con los bloques de cifras")
 
     web = sub.add_parser("export-web", parents=[comun], help="outputs/web/obra.json para la página")
-    web.add_argument("--destino", type=Path, default=config.DIR_WEB, help="carpeta de salida (%(default)s)")
+    web.add_argument("--destino", type=Path, help=f"carpeta de salida ({config.DIR_WEB}{otra})")
     return parser
+
+
+DIR_OTRAS = Path("corridas")  # las corridas que no son la del README (en .gitignore)
+
+
+def carpeta(args: argparse.Namespace, opcion: str, por_defecto: Path, sub: str) -> Path:
+    """La carpeta pedida con la opción; si no se pidió, la del repo o, si no es la corrida del README, otra."""
+    pedida: Path | None = getattr(args, opcion)
+    if pedida is not None:
+        return pedida
+    if _por_defecto(args):
+        return por_defecto
+    etiqueta = f"semilla-{args.semilla}_corte-{args.corte}" + ("_rapido" if args.rapido else "")
+    return DIR_OTRAS / etiqueta / sub
 
 
 def _por_defecto(args: argparse.Namespace) -> bool:
@@ -87,17 +108,19 @@ def _correr(args: argparse.Namespace) -> Resultado:
 
 def build(args: argparse.Namespace) -> int:
     res = _correr(args)
-    for ruta in escribir_salidas(res, args.salidas):
+    for ruta in escribir_salidas(res, carpeta(args, "salidas", config.DIR_SALIDAS, "outputs")):
         print(f"  {ruta}")
     return 0
 
 
 def report(args: argparse.Namespace) -> int:
     res = _correr(args)
-    figuras = escribir_figuras(res, args.figuras)
-    args.salidas.mkdir(parents=True, exist_ok=True)
-    ruta_md = args.salidas / "reporte.md"
-    raiz = Path("..") / args.figuras if not args.figuras.is_absolute() else args.figuras
+    dir_figuras = carpeta(args, "figuras", config.DIR_FIGURAS, "img")
+    dir_salidas = carpeta(args, "salidas", config.DIR_SALIDAS, "outputs")
+    figuras = escribir_figuras(res, dir_figuras)
+    dir_salidas.mkdir(parents=True, exist_ok=True)
+    ruta_md = dir_salidas / "reporte.md"
+    raiz = dir_figuras if dir_figuras.is_absolute() else Path(os.path.relpath(dir_figuras, dir_salidas))
     ruta_md.write_text(reporte_md(res, figuras, raiz.as_posix()) + "\n", encoding="utf-8")
     for ruta in [*figuras, ruta_md]:
         print(f"  {ruta}")
@@ -110,7 +133,7 @@ def report(args: argparse.Namespace) -> int:
 
 def export_web(args: argparse.Namespace) -> int:
     res = _correr(args)
-    ruta, datos = exportar(res, args.destino)
+    ruta, datos = exportar(res, carpeta(args, "destino", config.DIR_WEB, "web"))
     print(f"  {ruta}")
     problemas = diferencias(datos)
     if problemas:

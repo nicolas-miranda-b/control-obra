@@ -1,11 +1,11 @@
-factor,nombre,lado,rival,multiplicador,valor,unidad,en_rango
-multa,Multa por semana de atraso,abajo,renegociar,0.044,2641.12,Bs por semana,True
+﻿factor,nombre,lado,rival,multiplicador,valor,unidad,en_rango
+multa,Multa por semana de atraso,abajo,renegociar,0.0803,4819.3,Bs por semana,True
 multa,Multa por semana de atraso,arriba,,,,Bs por semana,False
 gastos_generales,Gastos generales por semana,abajo,,,,Bs por semana,False
 gastos_generales,Gastos generales por semana,arriba,,,,Bs por semana,False
 costo_acelerar,Costo de acelerar (todas las partidas),abajo,,,,multiplicador,False
-costo_acelerar,Costo de acelerar (todas las partidas),arriba,renegociar,2.3452,2.35,multiplicador,True
+costo_acelerar,Costo de acelerar (todas las partidas),arriba,renegociar,2.2312,2.23,multiplicador,True
 costo_renegociar,Costo de renegociar el ascensor,abajo,,,,Bs,False
 costo_renegociar,Costo de renegociar el ascensor,arriba,,,,Bs,False
-semanas_renegociacion,Semanas que gana la entrega del ascensor,abajo,acelerar,0.1514,0.91,semanas,True
+semanas_renegociacion,Semanas que gana la entrega del ascensor,abajo,acelerar,0.2656,1.59,semanas,True
 semanas_renegociacion,Semanas que gana la entrega del ascensor,arriba,,,,semanas,False

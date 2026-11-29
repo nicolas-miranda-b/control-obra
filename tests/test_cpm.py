@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
+from numpy.typing import NDArray
 
 from obra.cpm import calcular, pasadas
 from obra.red import Actividad, Red, Tipo, Vinculo
@@ -107,3 +109,35 @@ def test_mas_duracion_nunca_adelanta_el_fin(red: Red) -> None:
         mas = dur.copy()
         mas[k] += rng.uniform(0.1, 3.0)
         assert calcular(red, mas).duracion >= calcular(red, dur).duracion - 1e-9
+
+
+def _atrasar(red: Red, k: int, inicio: float) -> tuple[NDArray[np.float64], float]:
+    """Inicios tempranos y fin de la obra si la partida ``k`` no puede empezar antes de ``inicio``."""
+    piso = np.zeros(len(red))
+    piso[k] = inicio
+    p = pasadas(red, np.array([a.duracion for a in red.actividades]), piso=piso)
+    return np.asarray(p.inicio_temprano[0], dtype=np.float64), float(p.duracion[0])
+
+
+def test_holgura_libre_con_comienzo_comienzo_a_mano() -> None:
+    # R espera a P (fin-comienzo) y a Q (comienzo-comienzo con 1 semana, y no termina antes que Q).
+    prog = calcular(_red([("P", 3, []), ("Q", 2, []), ("R", 5, ["P", ("Q", "CC", 1)])]))
+    assert prog.de("R")["it"] == 3
+    # Q puede atrasarse 2 semanas sin mover a R: su inicio pide IT_Q + 1 ≤ 3 y su fin, FT_Q ≤ 8.
+    assert prog.de("Q")["hl"] == 2
+    assert prog.de("Q")["ht"] == 2
+
+
+def test_la_holgura_libre_es_lo_que_se_atrasa_sin_mover_a_ninguna_otra(red: Red) -> None:
+    """En la obra (con comienzo-comienzo y fin ≥ fin): atrasar una partida su holgura libre no mueve a nadie más."""
+    prog = calcular(red)
+    for k in range(len(red)):
+        libre = float(prog.holgura_libre[k])
+        otras = np.arange(len(red)) != k
+        inicio, fin = _atrasar(red, k, float(prog.inicio_temprano[k]) + libre)
+        np.testing.assert_allclose(inicio[otras], prog.inicio_temprano[otras], atol=1e-9)
+        assert fin == pytest.approx(prog.duracion)
+        # Un poco más ya mueve a una sucesora o el fin de la obra.
+        inicio, fin = _atrasar(red, k, float(prog.inicio_temprano[k]) + libre + 0.1)
+        movio = np.any(inicio[otras] > prog.inicio_temprano[otras] + 1e-9) or fin > prog.duracion + 1e-9
+        assert movio, red.ids[k]

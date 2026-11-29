@@ -1,4 +1,4 @@
-curva,tramo,partidas,semanas_ganadas,costo_acumulado_bs,costo_por_semana_bs,fin,semana_fin,cambia_ruta,criticas
+﻿curva,tramo,partidas,semanas_ganadas,costo_acumulado_bs,costo_por_semana_bs,fin,semana_fin,cambia_ruta,criticas
 acelerar,0,,0.0,0,0,77.45,78,False,A26 A27 A30
 acelerar,1,A27,2.0,110000,55000,75.45,76,False,A26 A27 A30
 combinar,0,,0.0,0,0,73.95,74,False,A09 A12 A16 A18 A19 A22 A25 A30

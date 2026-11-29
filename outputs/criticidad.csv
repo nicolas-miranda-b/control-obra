@@ -1,20 +1,20 @@
-id,nombre,criticidad_nada,criticidad_acelerar,criticidad_renegociar,criticidad_combinar
-A09,Estructura de los pisos 7 y 8 y losa de techo,0.01,0.1128,0.99,0.7796
+﻿id,nombre,criticidad_nada,criticidad_acelerar,criticidad_renegociar,criticidad_combinar
+A09,Estructura de los pisos 7 y 8 y losa de techo,0.01,0.2138,0.99,0.6352
 A10,Cubierta e impermeabilización del techo,0.0,0.0,0.0,0.0
-A12,Mampostería de los pisos 5 a 8,0.01,0.1128,0.99,0.7796
-A15,Instalación sanitaria de los pisos 5 a 8,0.0,0.0032,0.0598,0.0428
-A16,Instalación eléctrica de los pisos 5 a 8,0.01,0.1096,0.9302,0.7364
+A12,Mampostería de los pisos 5 a 8,0.01,0.2138,0.99,0.6352
+A15,Instalación sanitaria de los pisos 5 a 8,0.0,0.0098,0.0598,0.0346
+A16,Instalación eléctrica de los pisos 5 a 8,0.01,0.204,0.9302,0.6002
 A17,Revoque interior de planta baja al piso 4,0.0,0.0,0.0,0.0
-A18,Revoque interior de los pisos 5 a 8,0.01,0.1128,0.99,0.7792
-A19,Contrapisos y carpetas,0.01,0.1128,0.99,0.7792
+A18,Revoque interior de los pisos 5 a 8,0.01,0.2138,0.99,0.6348
+A19,Contrapisos y carpetas,0.01,0.2138,0.99,0.6348
 A20,Revoque y pintura de fachada,0.0,0.0,0.0,0.0004
 A21,Carpintería de aluminio y vidrios,0.0,0.0,0.0,0.0004
-A22,Pisos y revestimientos cerámicos,0.01,0.1128,0.99,0.7792
-A23,Carpintería de madera: puertas y muebles,0.0,0.0012,0.0158,0.0106
+A22,Pisos y revestimientos cerámicos,0.01,0.2138,0.99,0.6348
+A23,Carpintería de madera: puertas y muebles,0.0,0.0024,0.0158,0.0804
 A24,Artefactos sanitarios y grifería,0.0,0.0,0.0,0.0
-A25,Pintura interior,0.01,0.1116,0.9742,0.769
-A26,Ascensores: fabricación e importación,0.99,0.8872,0.01,0.2204
-A27,Ascensores: montaje y puesta en marcha,0.99,0.8872,0.01,0.2204
+A25,Pintura interior,0.01,0.2114,0.9742,0.5548
+A26,Ascensores: fabricación e importación,0.99,0.7862,0.01,0.3648
+A27,Ascensores: montaje y puesta en marcha,0.99,0.7862,0.01,0.3648
 A28,"Acometida eléctrica, tablero general y medidores",0.0,0.0,0.0,0.0
 A29,"Obras exteriores: veredas, cerco y jardín",0.0,0.0,0.0,0.0
 A30,Limpieza final y entrega,1.0,1.0,1.0,1.0

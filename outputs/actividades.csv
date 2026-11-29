@@ -1,4 +1,4 @@
-id,nombre,partida,recurso,predecesoras,presupuesto_bs,duracion_base,inicio_base,fin_base,holgura_total_base,holgura_libre_base,critica_base,estado_al_corte,avance_al_corte,costo_real_al_corte_bs,inicio,fin,holgura_total,holgura_libre,critica,criticidad,fin_combinar,criticidad_combinar,acortable_sem,costo_acelerar_bs_sem
+﻿id,nombre,partida,recurso,predecesoras,presupuesto_bs,duracion_base,inicio_base,fin_base,holgura_total_base,holgura_libre_base,critica_base,estado_al_corte,avance_al_corte,costo_real_al_corte_bs,inicio,fin,holgura_total,holgura_libre,critica,criticidad,fin_combinar,criticidad_combinar,acortable_sem,costo_acelerar_bs_sem
 A01,Instalación de faenas y obrador,Obras preliminares,Cuadrilla de obra civil,,260000,2.0,0.0,2.0,0.0,0.0,True,terminada,1.0,331056,0.0,2.7,,,False,,2.7,,0.0,0
 A02,Excavación y nivelación del terreno,Movimiento de tierras,Retroexcavadora y volquetas,A01,380000,3.0,2.0,5.0,0.0,0.0,True,terminada,1.0,454930,2.7,6.37,,,False,,6.37,,0.0,0
 A03,Pilotes de hormigón armado,Fundaciones,Equipo de pilotaje,A02,1150000,5.0,5.0,10.0,0.0,0.0,True,terminada,1.0,1254101,6.37,11.6,,,False,,11.6,,0.0,0
@@ -7,25 +7,25 @@ A05,Estructura de planta baja,Estructura,Acero de construcción y encofrado,A04,
 A06,Estructura de los pisos 1 y 2,Estructura,Acero de construcción y encofrado,A05,1150000,5.0,17.0,22.0,0.0,0.0,True,terminada,1.0,1239419,19.37,24.39,,,False,,24.39,,1.0,75000
 A07,Estructura de los pisos 3 y 4,Estructura,Acero de construcción y encofrado,A06,1150000,5.0,22.0,27.0,0.0,0.0,True,terminada,1.0,1280132,25.39,30.45,,,False,,30.45,,1.0,75000
 A08,Estructura de los pisos 5 y 6,Estructura,Acero de construcción y encofrado,A07,1150000,5.0,27.0,32.0,0.0,0.0,True,terminada,1.0,1274428,30.45,35.79,,,False,,35.79,,1.0,75000
-A09,Estructura de los pisos 7 y 8 y losa de techo,Estructura,Acero de construcción y encofrado,A08,1250000,5.0,32.0,37.0,0.0,0.0,True,en curso,0.8162,1085042,35.79,40.95,3.5,0.0,False,0.01,40.95,0.7796,1.0,75000
+A09,Estructura de los pisos 7 y 8 y losa de techo,Estructura,Acero de construcción y encofrado,A08,1250000,5.0,32.0,37.0,0.0,0.0,True,en curso,0.8162,1085042,35.79,40.95,3.5,0.0,False,0.01,40.95,0.6352,1.0,75000
 A10,Cubierta e impermeabilización del techo,Cubierta,Membrana asfáltica y cuadrilla de techado,A09,320000,3.0,37.0,40.0,10.0,3.0,False,sin empezar,0.0,0,40.95,43.95,13.5,3.0,False,0.0,43.95,0.0,1.0,50000
 A11,Mampostería de planta baja al piso 4,Mampostería,Ladrillo de 6 huecos y cuadrilla de albañiles,A07,780000,7.0,27.0,34.0,3.0,0.0,False,terminada,1.0,764515,30.45,37.16,,,False,,37.16,,2.0,55000
-A12,Mampostería de los pisos 5 a 8,Mampostería,Ladrillo de 6 huecos y cuadrilla de albañiles,A09; A11,660000,6.0,37.0,43.0,0.0,0.0,True,sin empezar,0.0,0,40.95,46.95,3.5,0.0,False,0.01,46.95,0.7796,2.0,55000
+A12,Mampostería de los pisos 5 a 8,Mampostería,Ladrillo de 6 huecos y cuadrilla de albañiles,A09; A11,660000,6.0,37.0,43.0,0.0,0.0,True,sin empezar,0.0,0,40.95,46.95,3.5,0.0,False,0.01,46.95,0.6352,2.0,55000
 A13,Instalación sanitaria de planta baja al piso 4,Instalaciones,Cuadrilla de plomeros,A11 CC+2,560000,6.0,29.0,35.0,5.0,1.0,False,terminada,1.0,591978,32.36,38.31,,,False,,38.31,,2.0,48000
 A14,Instalación eléctrica de planta baja al piso 4,Instalaciones,Cuadrilla de electricistas,A11 CC+3,520000,6.0,30.0,36.0,4.0,0.0,False,terminada,1.0,528319,33.32,39.25,,,False,,39.25,,2.0,48000
-A15,Instalación sanitaria de los pisos 5 a 8,Instalaciones,Cuadrilla de plomeros,A12 CC+2; A13,520000,6.0,39.0,45.0,1.0,1.0,False,sin empezar,0.0,0,42.95,48.95,4.5,1.0,False,0.0,48.95,0.0428,2.0,48000
-A16,Instalación eléctrica de los pisos 5 a 8,Instalaciones,Cuadrilla de electricistas,A12 CC+3; A14,480000,6.0,40.0,46.0,0.0,0.0,True,sin empezar,0.0,0,43.95,49.95,3.5,0.0,False,0.01,49.95,0.7364,2.0,48000
+A15,Instalación sanitaria de los pisos 5 a 8,Instalaciones,Cuadrilla de plomeros,A12 CC+2; A13,520000,6.0,39.0,45.0,1.0,1.0,False,sin empezar,0.0,0,42.95,48.95,4.5,1.0,False,0.0,48.95,0.0346,2.0,48000
+A16,Instalación eléctrica de los pisos 5 a 8,Instalaciones,Cuadrilla de electricistas,A12 CC+3; A14,480000,6.0,40.0,46.0,0.0,0.0,True,sin empezar,0.0,0,43.95,49.95,3.5,0.0,False,0.01,49.95,0.6002,2.0,48000
 A17,Revoque interior de planta baja al piso 4,Revoques,Yeso y cuadrilla de revocadores,A13; A14,560000,6.0,36.0,42.0,4.0,4.0,False,en curso,0.1358,71730,39.25,45.19,8.26,4.76,False,0.0,45.19,0.0,2.0,52000
-A18,Revoque interior de los pisos 5 a 8,Revoques,Yeso y cuadrilla de revocadores,A15; A16; A17,520000,6.0,46.0,52.0,0.0,0.0,True,sin empezar,0.0,0,49.95,55.95,3.5,0.0,False,0.01,55.95,0.7792,2.0,52000
-A19,Contrapisos y carpetas,Contrapisos,"Cemento, arena y cuadrilla de albañiles",A18 CC+2; A17,620000,7.0,48.0,55.0,0.0,0.0,True,sin empezar,0.0,0,51.95,58.95,3.5,0.0,False,0.01,57.0,0.7792,2.0,45000
+A18,Revoque interior de los pisos 5 a 8,Revoques,Yeso y cuadrilla de revocadores,A15; A16; A17,520000,6.0,46.0,52.0,0.0,0.0,True,sin empezar,0.0,0,49.95,55.95,3.5,0.0,False,0.01,55.95,0.6348,2.0,52000
+A19,Contrapisos y carpetas,Contrapisos,"Cemento, arena y cuadrilla de albañiles",A18 CC+2; A17,620000,7.0,48.0,55.0,0.0,0.0,True,sin empezar,0.0,0,51.95,58.95,3.5,0.0,False,0.01,56.95,0.6348,2.0,45000
 A20,Revoque y pintura de fachada,Fachada,Andamio y cuadrilla de fachada,A12; A10,690000,8.0,43.0,51.0,7.0,0.0,False,sin empezar,0.0,0,46.95,54.95,10.5,0.0,False,0.0,54.95,0.0004,2.0,60000
 A21,Carpintería de aluminio y vidrios,Carpintería,Perfiles de aluminio y vidrio templado importados,A20,1050000,5.0,51.0,56.0,7.0,7.0,False,sin empezar,0.0,0,54.95,59.95,10.5,7.0,False,0.0,59.95,0.0004,1.0,65000
-A22,Pisos y revestimientos cerámicos,Acabados,Porcelanato importado y cuadrilla de colocadores,A19,1350000,8.0,55.0,63.0,0.0,0.0,True,sin empezar,0.0,0,58.95,66.95,3.5,0.0,False,0.01,65.0,0.7792,2.0,58000
-A23,Carpintería de madera: puertas y muebles,Carpintería,Taller de carpintería,A22,620000,4.0,63.0,67.0,1.0,1.0,False,sin empezar,0.0,0,66.95,70.95,4.5,4.5,False,0.0,69.0,0.0106,1.0,50000
-A24,Artefactos sanitarios y grifería,Instalaciones,Artefactos y grifería importados,A22,430000,3.0,63.0,66.0,2.0,2.0,False,sin empezar,0.0,0,66.95,69.95,5.5,5.5,False,0.0,68.0,0.0,1.0,42000
-A25,Pintura interior,Acabados,Cuadrilla de pintores,A22; A21,480000,5.0,63.0,68.0,0.0,0.0,True,sin empezar,0.0,0,66.95,71.95,3.5,3.5,False,0.01,70.0,0.769,2.0,46000
-A26,Ascensores: fabricación e importación,Ascensor,Dos ascensores de fabricante extranjero,A07,760000,32.0,27.0,59.0,2.0,0.0,False,en curso,0.2574,202105,30.45,68.45,0.0,0.0,True,0.99,62.45,0.2204,0.0,0
-A27,Ascensores: montaje y puesta en marcha,Ascensor,Técnicos del proveedor del ascensor,A26; A12,240000,7.0,59.0,66.0,2.0,2.0,False,sin empezar,0.0,0,68.45,75.45,0.0,0.0,True,0.99,69.45,0.2204,2.0,55000
+A22,Pisos y revestimientos cerámicos,Acabados,Porcelanato importado y cuadrilla de colocadores,A19,1350000,8.0,55.0,63.0,0.0,0.0,True,sin empezar,0.0,0,58.95,66.95,3.5,0.0,False,0.01,64.95,0.6348,2.0,58000
+A23,Carpintería de madera: puertas y muebles,Carpintería,Taller de carpintería,A22,620000,4.0,63.0,67.0,1.0,1.0,False,sin empezar,0.0,0,66.95,70.95,4.5,4.5,False,0.0,68.95,0.0804,1.0,50000
+A24,Artefactos sanitarios y grifería,Instalaciones,Artefactos y grifería importados,A22,430000,3.0,63.0,66.0,2.0,2.0,False,sin empezar,0.0,0,66.95,69.95,5.5,5.5,False,0.0,67.95,0.0,1.0,42000
+A25,Pintura interior,Acabados,Cuadrilla de pintores,A22; A21,480000,5.0,63.0,68.0,0.0,0.0,True,sin empezar,0.0,0,66.95,71.95,3.5,3.5,False,0.01,69.45,0.5548,2.0,46000
+A26,Ascensores: fabricación e importación,Ascensor,Dos ascensores de fabricante extranjero,A07,760000,32.0,27.0,59.0,2.0,0.0,False,en curso,0.2574,202105,30.45,68.45,0.0,0.0,True,0.99,62.45,0.3648,0.0,0
+A27,Ascensores: montaje y puesta en marcha,Ascensor,Técnicos del proveedor del ascensor,A26; A12,240000,7.0,59.0,66.0,2.0,2.0,False,sin empezar,0.0,0,68.45,75.45,0.0,0.0,True,0.99,69.45,0.3648,2.0,55000
 A28,"Acometida eléctrica, tablero general y medidores",Instalaciones,Conexión de la distribuidora eléctrica,A16,310000,3.0,46.0,49.0,19.0,19.0,False,sin empezar,0.0,0,49.95,52.95,22.5,22.5,False,0.0,52.95,0.0,1.0,40000
 A29,"Obras exteriores: veredas, cerco y jardín",Obras exteriores,Cuadrilla de obra civil y jardinería,A20,380000,4.0,51.0,55.0,13.0,13.0,False,sin empezar,0.0,0,54.95,58.95,16.5,16.5,False,0.0,58.95,0.0,1.0,45000
-A30,Limpieza final y entrega,Limpieza final,Cuadrilla de limpieza,A23; A24; A25; A27; A28; A29,120000,2.0,68.0,70.0,0.0,0.0,True,sin empezar,0.0,0,75.45,77.45,0.0,0.0,True,1.0,72.0,1.0,0.0,0
+A30,Limpieza final y entrega,Limpieza final,Cuadrilla de limpieza,A23; A24; A25; A27; A28; A29,120000,2.0,68.0,70.0,0.0,0.0,True,sin empezar,0.0,0,75.45,77.45,0.0,0.0,True,1.0,71.45,1.0,0.0,0

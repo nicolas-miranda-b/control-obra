@@ -13,21 +13,35 @@ de hasta ``max_frentes`` (cuando hay dos rutas críticas en paralelo hay que ace
 se recalcula el CPM de cada combinación en un lote, y gana la que menos cuesta por semana que
 de verdad adelanta. Se acorta hasta que aparece otra ruta crítica o se agota lo acelerable, y
 se repite. Sale la curva tiempo-costo: el costo por semana ganada sube cada vez que cambia la
-ruta crítica. Se acelera hasta el punto de la curva de menor costo final: mientras una semana
-menos de obra ahorre más (gastos generales y, si hay atraso, multa) de lo que cuesta.
+ruta crítica.
+
+**Hasta dónde acelerar: con el riesgo a la vista.** El cronograma usa la duración más probable de
+cada partida y la cola de la beta PERT va a la derecha: un punto que llega «justo» a la fecha
+contractual en el cronograma casi nunca la cumple. Por eso cada punto de la curva se mira con el
+Monte Carlo (``evaluar``: semanas de obra y de atraso esperadas, con las mismas extracciones para
+todos) y se elige el de **menor costo final esperado**::
+
+    costo esperado = EAC + costo de la decisión
+                     + gastos generales × semanas esperadas + multa × semanas de atraso esperadas
+
+El punto de menor costo final con el cronograma solo (``Curva.mejor_cronograma``) queda como
+referencia.
 
 **Renegociar el suministro.** Pagar un adelanto al proveedor del ascensor a cambio de despacho
 prioritario: la entrega llega antes y la partida cuesta más. Las semanas que gana la obra
 pueden ser menos que las que gana la entrega, si aparece otra ruta crítica.
 
 **Combinar.** Renegociar y, sobre ese cronograma, acelerar con la misma regla.
+
+La recomendada es la opción de menor costo final esperado.
 """
 
 from __future__ import annotations
 
 import itertools
 import math
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -50,6 +64,7 @@ NOMBRE = {
 }
 
 Vector = NDArray[np.float64]
+Evaluar = Callable[[Vector], tuple[float, float]]  # duraciones → (semanas de obra, semanas de atraso) esperadas
 
 
 @dataclass(frozen=True)
@@ -70,6 +85,10 @@ class Valor:
     def de_una_semana(self, fin: float) -> float:
         """Lo que se ahorra adelantando una semana el fin (multa solo si hay atraso)."""
         return self.gastos_generales + (self.multa if self.atraso(fin) > 0 else 0.0)
+
+    def esperado(self, semanas: float, atraso: float) -> float:
+        """Gastos generales y multa esperados, en Bs, con las semanas de obra y de atraso esperadas."""
+        return self.gastos_generales * semanas + self.multa * atraso
 
 
 def valor_del_tiempo(params: Parametros, duracion_base: float) -> Valor:
@@ -93,11 +112,23 @@ class Paso:
 
 @dataclass(frozen=True)
 class Punto:
-    """Un punto de la curva donde se mira el costo final, con el fin recalculado por el CPM."""
+    """Un punto de la curva donde se mira el costo final, con el fin recalculado por el CPM.
+
+    ``semanas`` y ``atraso`` son las semanas de obra y de atraso esperadas con el riesgo de lo
+    que falta (Monte Carlo); ``nan`` hasta que se evalúa la curva (``con_riesgo``).
+    """
 
     fin: float
     costo: float  # costo de acelerar, Bs
     duraciones: Vector
+    semanas: float = math.nan
+    atraso: float = math.nan
+
+    def esperado(self, valor: Valor) -> float:
+        """Gastos generales y multa esperados en este punto, en Bs."""
+        if math.isnan(self.semanas):
+            raise ValueError("el punto no tiene riesgo: falta evaluar la curva (con_riesgo)")
+        return valor.esperado(self.semanas, self.atraso)
 
 
 @dataclass(frozen=True)
@@ -112,15 +143,40 @@ class Curva:
         """Cuántas semanas se pueden ganar como máximo, acelerando."""
         return self.pasos[-1].semanas
 
-    def mejor(self, eac: float, extra: float, valor: Valor, escala: float = 1.0) -> Punto:
-        """El punto de menor costo final (con el costo de acelerar multiplicado por ``escala``).
+    @property
+    def inicio(self) -> Punto:
+        """El punto de partida: sin acelerar nada."""
+        return self.candidatos[0]
 
-        A igualdad de costo final (al boliviano), el que menos acelera.
+    def mejor(self, eac: float, extra: float, valor: Valor, escala: float = 1.0) -> Punto:
+        """El punto de menor costo final esperado (con el costo de acelerar multiplicado por ``escala``).
+
+        A igualdad de costo esperado (al boliviano), el que menos acelera.
         """
+        return min(
+            self.candidatos,
+            key=lambda p: (round(eac + extra + escala * p.costo + p.esperado(valor)), p.costo),
+        )
+
+    def mejor_cronograma(self, eac: float, extra: float, valor: Valor, escala: float = 1.0) -> Punto:
+        """El punto de menor costo final con el cronograma solo (la duración más probable de cada partida)."""
         return min(
             self.candidatos,
             key=lambda p: (round(eac + extra + escala * p.costo + valor.tiempo(p.fin)), p.costo),
         )
+
+    def con_fin(self, fin: float) -> Punto | None:
+        """El punto más barato que termina el cronograma justo en ``fin``, si la curva llega ahí."""
+        return next((p for p in self.candidatos if abs(p.fin - fin) < 1e-6), None)
+
+
+def con_riesgo(curva: Curva, evaluar: Evaluar) -> Curva:
+    """La misma curva, con las semanas de obra y de atraso esperadas en cada punto."""
+    candidatos = []
+    for p in curva.candidatos:
+        semanas, atraso = evaluar(p.duraciones)
+        candidatos.append(replace(p, semanas=semanas, atraso=atraso))
+    return Curva(curva.pasos, tuple(candidatos))
 
 
 def _puntos(pasos: tuple[Paso, ...]) -> list[tuple[float, float, Vector]]:
@@ -269,6 +325,8 @@ class Plan:
     costo_renegociar: float
     programa: Programa
     cambios: tuple[Cambio, ...]
+    semanas_esperadas: float  # semanas de obra esperadas (Monte Carlo)
+    atraso_esperado: float  # semanas de atraso esperadas (Monte Carlo)
     disponible: bool = True
 
     @property
@@ -315,19 +373,68 @@ class Decisiones:
         return next(p for p in self.planes if p.id == id)
 
     def costo(self, plan: Plan) -> CostoFinal:
+        """El costo final con el cronograma (la duración más probable de cada partida)."""
         return costo_final(plan, self.eac, self.valor)
+
+    def esperado(self, plan: Plan) -> CostoEsperado:
+        """El costo final esperado, con el riesgo de lo que falta (Monte Carlo)."""
+        return CostoEsperado(
+            directo=self.eac + plan.costo_extra,
+            gastos_generales=self.valor.gastos_generales * plan.semanas_esperadas,
+            multa=self.valor.multa * plan.atraso_esperado,
+            semanas=plan.semanas_esperadas,
+            atraso=plan.atraso_esperado,
+        )
 
     @property
     def recomendada(self) -> Plan:
-        """La decisión de menor costo final; a igualdad, la que gasta menos en la decisión."""
+        """La decisión de menor costo final esperado; a igualdad, la que gasta menos en la decisión."""
         disponibles = [p for p in self.planes if p.disponible]
-        return min(disponibles, key=lambda p: (round(self.costo(p).total), p.costo_extra))
+        return min(disponibles, key=lambda p: (round(self.esperado(p).total), p.costo_extra))
 
     @property
     def segunda(self) -> Plan:
         reco = self.recomendada
         resto = [p for p in self.planes if p.disponible and p.id != reco.id]
-        return min(resto, key=lambda p: (round(self.costo(p).total), p.costo_extra))
+        return min(resto, key=lambda p: (round(self.esperado(p).total), p.costo_extra))
+
+    def curva(self, id: str) -> tuple[Curva, float]:
+        """La curva de aceleración de «acelerar» o «combinar» y lo que se paga además de acelerar."""
+        if id == "acelerar":
+            return self.curva_acelerar, 0.0
+        if id == "combinar":
+            return self.curva_combinar, self.plan("renegociar").costo_renegociar
+        raise ValueError(f"«{id}» no tiene curva de aceleración")
+
+    def punto(self, id: str) -> Punto:
+        """El punto elegido de la curva de «acelerar» o «combinar»: el de menor costo final esperado."""
+        curva, extra = self.curva(id)
+        return curva.mejor(self.eac, extra, self.valor)
+
+    def cronograma(self, id: str) -> Punto:
+        """El punto que se elegiría con el cronograma solo, sin mirar el riesgo (la referencia)."""
+        curva, extra = self.curva(id)
+        return curva.mejor_cronograma(self.eac, extra, self.valor)
+
+    def esperado_de(self, id: str, p: Punto) -> float:
+        """El costo final esperado de un punto de la curva de «acelerar» o «combinar»."""
+        _, extra = self.curva(id)
+        return self.eac + extra + p.costo + p.esperado(self.valor)
+
+
+@dataclass(frozen=True)
+class CostoEsperado:
+    """El costo final esperado con el Monte Carlo: gastos generales y multa por las semanas esperadas."""
+
+    directo: float  # EAC + costo de la decisión
+    gastos_generales: float
+    multa: float
+    semanas: float  # semanas de obra esperadas
+    atraso: float  # semanas de atraso esperadas
+
+    @property
+    def total(self) -> float:
+        return self.directo + self.gastos_generales + self.multa
 
 
 def costo_final(plan: Plan, eac: float, valor: Valor) -> CostoFinal:
@@ -368,40 +475,31 @@ def renegociado(replan: Replan, duraciones: Vector, actividad: str, semanas: flo
     return nueva, True
 
 
-def decidir(replan: Replan, eac: float, valor: Valor, params: Parametros) -> Decisiones:
-    """Las cuatro opciones: no hacer nada, acelerar, renegociar y combinar."""
+def decidir(replan: Replan, eac: float, valor: Valor, params: Parametros, evaluar: Evaluar) -> Decisiones:
+    """Las cuatro opciones: no hacer nada, acelerar, renegociar y combinar.
+
+    ``evaluar`` da las semanas de obra y de atraso esperadas de un cronograma (el Monte Carlo):
+    en cada curva se acelera hasta el punto de menor costo final esperado.
+    """
     s = params.decision
     base = replan.duraciones
-    curva_a = curva_aceleracion(replan, base, s.max_frentes)
+    curva_a = con_riesgo(curva_aceleracion(replan, base, s.max_frentes), evaluar)
     punto_a = curva_a.mejor(eac, 0.0, valor)
-    costo_a, dur_a = punto_a.costo, punto_a.duraciones
     dur_r, hay = renegociado(replan, base, s.renegociar_actividad, s.renegociar_semanas)
     costo_r = s.renegociar_costo_bs if hay else 0.0
-    curva_c = curva_aceleracion(replan, dur_r, s.max_frentes)
+    curva_c = con_riesgo(curva_aceleracion(replan, dur_r, s.max_frentes), evaluar)
     punto_c = curva_c.mejor(eac, costo_r, valor)
-    costo_c, dur_c = punto_c.costo, punto_c.duraciones
     reneg = s.renegociar_actividad
+
+    def plan(id: str, p: Punto, costo_r: float, cambios: tuple[Cambio, ...], disponible: bool = True) -> Plan:
+        d = p.duraciones.copy()
+        return Plan(id, d, p.costo, costo_r, replan.calcular(d), cambios, p.semanas, p.atraso, disponible)
+
     planes = (
-        Plan("nada", base.copy(), 0.0, 0.0, replan.calcular(base), ()),
-        Plan("acelerar", dur_a, costo_a, 0.0, replan.calcular(dur_a), _cambios(replan, base, dur_a, None, 0.0)),
-        Plan(
-            "renegociar",
-            dur_r,
-            0.0,
-            costo_r,
-            replan.calcular(dur_r),
-            _cambios(replan, base, dur_r, reneg, costo_r),
-            hay,
-        ),
-        Plan(
-            "combinar",
-            dur_c,
-            costo_c,
-            costo_r,
-            replan.calcular(dur_c),
-            _cambios(replan, base, dur_c, reneg, costo_r),
-            hay,
-        ),
+        plan("nada", curva_a.inicio, 0.0, ()),
+        plan("acelerar", punto_a, 0.0, _cambios(replan, base, punto_a.duraciones, None, 0.0)),
+        plan("renegociar", curva_c.inicio, costo_r, _cambios(replan, base, dur_r, reneg, costo_r), hay),
+        plan("combinar", punto_c, costo_r, _cambios(replan, base, punto_c.duraciones, reneg, costo_r), hay),
     )
     semanas = float(base[replan.pendiente.indice[reneg]] - dur_r[replan.pendiente.indice[reneg]]) if hay else 0.0
     return Decisiones(replan, valor, eac, curva_a, curva_c, planes, reneg, semanas)
