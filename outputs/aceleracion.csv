@@ -1,0 +1,9 @@
+curva,tramo,partidas,semanas_ganadas,costo_acumulado_bs,costo_por_semana_bs,fin,semana_fin,cambia_ruta,criticas
+acelerar,0,,0.0,0,0,77.45,78,False,A26 A27 A30
+acelerar,1,A27,2.0,110000,55000,75.45,76,False,A26 A27 A30
+combinar,0,,0.0,0,0,73.95,74,False,A09 A12 A16 A18 A19 A22 A25 A30
+combinar,1,A19,2.0,90000,45000,71.95,72,False,A09 A12 A16 A18 A19 A22 A25 A30
+combinar,2,A25,2.5,113108,46000,71.45,72,True,A09 A12 A16 A18 A19 A22 A25 A26 A27 A30
+combinar,3,A25 A27,3.0,163356,101000,70.95,71,True,A09 A12 A16 A18 A19 A22 A23 A25 A26 A27 A30
+combinar,4,A16 A27,4.0,266356,103000,69.95,70,True,A09 A12 A15 A16 A18 A19 A22 A23 A25 A26 A27 A30
+combinar,5,A22 A27,4.5,323138,113000,69.45,70,False,A09 A12 A15 A16 A18 A19 A22 A23 A25 A26 A27 A30

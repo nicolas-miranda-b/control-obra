@@ -1,0 +1,217 @@
+{
+  "aviso": "Datos simulados con semilla fija: la obra, su avance, sus costos y sus atrasos. Presupuesto, plazos, multa y costos de acelerar: supuestos.",
+  "unidades": {
+    "moneda": "Bs",
+    "tiempo": "semanas desde el inicio de obra (la semana n va de t = n − 1 a t = n)",
+    "horizonte": "semanal"
+  },
+  "semilla": 20261129,
+  "obra": {
+    "partidas": 30,
+    "bac_bs": 19880000,
+    "inicio": "2026-02-23",
+    "semanas_linea_base": 70,
+    "semana_contractual": 72,
+    "gastos_generales_bs_sem": 40000,
+    "multa_bs_sem": 60000
+  },
+  "corte": {
+    "semana": 40,
+    "fecha": "2026-11-28",
+    "pv_bs": 11188750,
+    "ev_bs": 9811958,
+    "ac_bs": 10721574,
+    "cv_bs": -909616,
+    "sv_bs": -1376792,
+    "spi": 0.8769,
+    "cpi": 0.9152,
+    "es": 36.21,
+    "spi_t": 0.9053,
+    "ieac_t": 77.32,
+    "avance_fisico": 0.4936,
+    "avance_planificado": 0.5628,
+    "eac_bs": {
+      "cpi": 21722971,
+      "presupuesto": 20789616,
+      "cpi_spi": 23266662
+    },
+    "etc_bs": {
+      "cpi": 11001397,
+      "presupuesto": 10068042,
+      "cpi_spi": 12545088
+    },
+    "vac_bs": {
+      "cpi": -1842971,
+      "presupuesto": -909616,
+      "cpi_spi": -3386662
+    },
+    "eac_recomendada": "cpi",
+    "fin_cpm": 77.45,
+    "criticas": [
+      "A26",
+      "A27",
+      "A30"
+    ]
+  },
+  "decisiones": {
+    "recomendada": "combinar",
+    "planes": [
+      {
+        "id": "nada",
+        "nombre": "No hacer nada",
+        "disponible": true,
+        "fin": 77.45,
+        "semana_fin": 78,
+        "fecha_fin": "2027-08-21",
+        "semanas_atraso": 6,
+        "costo_acelerar_bs": 0,
+        "costo_renegociar_bs": 0,
+        "costo_directo_bs": 21722971,
+        "gastos_generales_bs": 3120000,
+        "multa_bs": 360000,
+        "costo_final_bs": 25202971,
+        "p_a_tiempo": 0.0,
+        "p50_fin": 78.49,
+        "p80_fin": 79.3,
+        "costo_esperado_bs": 25312151,
+        "criticas": [
+          "A26",
+          "A27",
+          "A30"
+        ],
+        "cambios": []
+      },
+      {
+        "id": "acelerar",
+        "nombre": "Acelerar partidas críticas",
+        "disponible": true,
+        "fin": 76.0,
+        "semana_fin": 76,
+        "fecha_fin": "2027-08-07",
+        "semanas_atraso": 4,
+        "costo_acelerar_bs": 79482,
+        "costo_renegociar_bs": 0,
+        "costo_directo_bs": 21802454,
+        "gastos_generales_bs": 3040000,
+        "multa_bs": 240000,
+        "costo_final_bs": 25082454,
+        "p_a_tiempo": 0.0,
+        "p50_fin": 77.05,
+        "p80_fin": 77.75,
+        "costo_esperado_bs": 25245954,
+        "criticas": [
+          "A26",
+          "A27",
+          "A30"
+        ],
+        "cambios": [
+          {
+            "id": "A27",
+            "como": "acelerar",
+            "antes_sem": 7.0,
+            "despues_sem": 5.55,
+            "costo_bs": 79482
+          }
+        ]
+      },
+      {
+        "id": "renegociar",
+        "nombre": "Renegociar el ascensor",
+        "disponible": true,
+        "fin": 73.95,
+        "semana_fin": 74,
+        "fecha_fin": "2027-07-24",
+        "semanas_atraso": 2,
+        "costo_acelerar_bs": 0,
+        "costo_renegociar_bs": 95000,
+        "costo_directo_bs": 21817971,
+        "gastos_generales_bs": 2960000,
+        "multa_bs": 120000,
+        "costo_final_bs": 24897971,
+        "p_a_tiempo": 0.0,
+        "p50_fin": 75.41,
+        "p80_fin": 76.37,
+        "costo_esperado_bs": 25092411,
+        "criticas": [
+          "A09",
+          "A12",
+          "A16",
+          "A18",
+          "A19",
+          "A22",
+          "A25",
+          "A30"
+        ],
+        "cambios": [
+          {
+            "id": "A26",
+            "como": "renegociar",
+            "antes_sem": 28.45,
+            "despues_sem": 22.45,
+            "costo_bs": 95000
+          }
+        ]
+      },
+      {
+        "id": "combinar",
+        "nombre": "Renegociar y acelerar",
+        "disponible": true,
+        "fin": 72.0,
+        "semana_fin": 72,
+        "fecha_fin": "2027-07-10",
+        "semanas_atraso": 0,
+        "costo_acelerar_bs": 87641,
+        "costo_renegociar_bs": 95000,
+        "costo_directo_bs": 21905612,
+        "gastos_generales_bs": 2880000,
+        "multa_bs": 0,
+        "costo_final_bs": 24785612,
+        "p_a_tiempo": 0.0242,
+        "p50_fin": 73.51,
+        "p80_fin": 74.34,
+        "costo_esperado_bs": 24994404,
+        "criticas": [
+          "A09",
+          "A12",
+          "A16",
+          "A18",
+          "A19",
+          "A22",
+          "A25",
+          "A30"
+        ],
+        "cambios": [
+          {
+            "id": "A19",
+            "como": "acelerar",
+            "antes_sem": 7.0,
+            "despues_sem": 5.05,
+            "costo_bs": 87641
+          },
+          {
+            "id": "A26",
+            "como": "renegociar",
+            "antes_sem": 28.45,
+            "despues_sem": 22.45,
+            "costo_bs": 95000
+          }
+        ]
+      }
+    ]
+  },
+  "linea_base": {
+    "costo_regla_bs": 20789616,
+    "costo_sin_valor_ganado_bs": 19412824,
+    "fin_regla": 81.04
+  },
+  "validacion": {
+    "replicas": 200,
+    "formula_elegida": "cpi",
+    "fecha_elegida": "es",
+    "cobertura_p50": 0.505,
+    "cobertura_p80": 0.71,
+    "obra_costo_real_bs": 21190910,
+    "obra_fin_real": 77.17,
+    "obra_percentil_montecarlo": 0.018
+  }
+}

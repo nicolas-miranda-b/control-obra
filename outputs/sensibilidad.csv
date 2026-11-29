@@ -1,0 +1,25 @@
+factor,nombre,multiplicador,valor,unidad,ganador,cambia,ventaja_bs,costo_nada_bs,costo_acelerar_bs,costo_renegociar_bs,costo_combinar_bs
+multa,Multa por semana de atraso,0.0,0.0,Bs por semana,renegociar,True,0,24842971,24827454,24777971,24777971
+multa,Multa por semana de atraso,0.5,30000.0,Bs por semana,combinar,False,52359,25022971,24962454,24837971,24785612
+multa,Multa por semana de atraso,1.0,60000.0,Bs por semana,combinar,False,112359,25202971,25082454,24897971,24785612
+multa,Multa por semana de atraso,1.5,90000.0,Bs por semana,combinar,False,172359,25382971,25202454,24957971,24785612
+multa,Multa por semana de atraso,2.0,120000.0,Bs por semana,combinar,False,232359,25562971,25322454,25017971,24785612
+gastos_generales,Gastos generales por semana,0.5,20000.0,Bs por semana,combinar,False,72359,23642971,23562454,23417971,23345612
+gastos_generales,Gastos generales por semana,0.75,30000.0,Bs por semana,combinar,False,92359,24422971,24322454,24157971,24065612
+gastos_generales,Gastos generales por semana,1.0,40000.0,Bs por semana,combinar,False,112359,25202971,25082454,24897971,24785612
+gastos_generales,Gastos generales por semana,1.25,50000.0,Bs por semana,combinar,False,132359,25982971,25842454,25637971,25505612
+gastos_generales,Gastos generales por semana,1.5,60000.0,Bs por semana,combinar,False,152359,26762971,26602454,26377971,26225612
+costo_acelerar,Costo de acelerar (todas las partidas),0.5,0.5,multiplicador,combinar,False,160962,25202971,25042712,24897971,24737009
+costo_acelerar,Costo de acelerar (todas las partidas),0.75,0.75,multiplicador,combinar,False,134269,25202971,25062583,24897971,24763702
+costo_acelerar,Costo de acelerar (todas las partidas),1.0,1.0,multiplicador,combinar,False,112359,25202971,25082454,24897971,24785612
+costo_acelerar,Costo de acelerar (todas las partidas),1.25,1.25,multiplicador,combinar,False,90449,25202971,25102324,24897971,24807522
+costo_acelerar,Costo de acelerar (todas las partidas),1.5,1.5,multiplicador,combinar,False,68539,25202971,25122195,24897971,24829432
+costo_renegociar,Costo de renegociar el ascensor,0.5,47500.0,Bs,combinar,False,112359,25202971,25082454,24850471,24738112
+costo_renegociar,Costo de renegociar el ascensor,0.75,71250.0,Bs,combinar,False,112359,25202971,25082454,24874221,24761862
+costo_renegociar,Costo de renegociar el ascensor,1.0,95000.0,Bs,combinar,False,112359,25202971,25082454,24897971,24785612
+costo_renegociar,Costo de renegociar el ascensor,1.25,118750.0,Bs,combinar,False,112359,25202971,25082454,24921721,24809362
+costo_renegociar,Costo de renegociar el ascensor,1.5,142500.0,Bs,combinar,False,112359,25202971,25082454,24945471,24833112
+semanas_renegociacion,Semanas que gana la entrega del ascensor,0.3333,2.0,semanas,combinar,False,105000,25202971,25082454,25097971,24977454
+semanas_renegociacion,Semanas que gana la entrega del ascensor,0.6667,4.0,semanas,combinar,False,32872,25202971,25082454,24897971,24865100
+semanas_renegociacion,Semanas que gana la entrega del ascensor,1.0,6.0,semanas,combinar,False,112359,25202971,25082454,24897971,24785612
+semanas_renegociacion,Semanas que gana la entrega del ascensor,1.3333,8.0,semanas,combinar,False,112359,25202971,25082454,24897971,24785612

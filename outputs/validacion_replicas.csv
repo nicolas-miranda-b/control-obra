@@ -1,0 +1,36 @@
+metodo,que,corte,error_absoluto_medio,sesgo,unidad
+cpi,costo,20,0.0375,0.0326,fracción del costo real
+cpi,costo,30,0.0298,0.0219,fracción del costo real
+cpi,costo,40,0.0187,0.0107,fracción del costo real
+cpi,costo,50,0.012,0.0066,fracción del costo real
+cpi,costo,60,0.0068,0.0045,fracción del costo real
+presupuesto,costo,20,0.0535,-0.0528,fracción del costo real
+presupuesto,costo,30,0.0451,-0.0445,fracción del costo real
+presupuesto,costo,40,0.0316,-0.0309,fracción del costo real
+presupuesto,costo,50,0.0217,-0.0207,fracción del costo real
+presupuesto,costo,60,0.0121,-0.0111,fracción del costo real
+cpi_spi,costo,20,0.1611,0.159,fracción del costo real
+cpi_spi,costo,30,0.1662,0.1635,fracción del costo real
+cpi_spi,costo,40,0.0893,0.0878,fracción del costo real
+cpi_spi,costo,50,0.0458,0.0452,fracción del costo real
+cpi_spi,costo,60,0.0283,0.0282,fracción del costo real
+sin_valor_ganado,costo,20,0.0749,-0.0749,fracción del costo real
+sin_valor_ganado,costo,30,0.092,-0.0917,fracción del costo real
+sin_valor_ganado,costo,40,0.0931,-0.0928,fracción del costo real
+sin_valor_ganado,costo,50,0.0822,-0.0819,fracción del costo real
+sin_valor_ganado,costo,60,0.0842,-0.0835,fracción del costo real
+es,fecha,20,3.23,2.16,semanas
+es,fecha,30,2.49,1.14,semanas
+es,fecha,40,2.07,0.84,semanas
+es,fecha,50,1.83,0.71,semanas
+es,fecha,60,1.98,1.13,semanas
+cpm,fecha,20,4.26,-4.11,semanas
+cpm,fecha,30,3.54,-3.36,semanas
+cpm,fecha,40,2.39,-2.11,semanas
+cpm,fecha,50,1.44,-1.17,semanas
+cpm,fecha,60,0.69,-0.52,semanas
+lineal,fecha,20,40.53,40.53,semanas
+lineal,fecha,30,29.62,29.62,semanas
+lineal,fecha,40,5.43,5.01,semanas
+lineal,fecha,50,1.8,0.59,semanas
+lineal,fecha,60,2.14,-1.19,semanas

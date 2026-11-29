@@ -1,0 +1,5 @@
+id,nombre,disponible,fin,semana_fin,fecha_fin,semanas_atraso,costo_acelerar_bs,costo_renegociar_bs,costo_directo_bs,gastos_generales_bs,multa_bs,costo_final_bs,p_a_tiempo,p50_fin,p80_fin,costo_esperado_bs,criticas,cambios
+nada,No hacer nada,True,77.45,78,2027-08-21,6,0,0,21722971,3120000,360000,25202971,0.0,78.49,79.3,25312151,A26 A27 A30,
+acelerar,Acelerar partidas críticas,True,76.0,76,2027-08-07,4,79482,0,21802454,3040000,240000,25082454,0.0,77.05,77.75,25245954,A26 A27 A30,A27 acelerar: 7.0 → 5.55 sem (Bs 79482)
+renegociar,Renegociar el ascensor,True,73.95,74,2027-07-24,2,0,95000,21817971,2960000,120000,24897971,0.0,75.41,76.37,25092411,A09 A12 A16 A18 A19 A22 A25 A30,A26 renegociar: 28.45 → 22.45 sem (Bs 95000)
+combinar,Renegociar y acelerar,True,72.0,72,2027-07-10,0,87641,95000,21905612,2880000,0,24785612,0.0242,73.51,74.34,24994404,A09 A12 A16 A18 A19 A22 A25 A30,A19 acelerar: 7.0 → 5.05 sem (Bs 87641); A26 renegociar: 28.45 → 22.45 sem (Bs 95000)
