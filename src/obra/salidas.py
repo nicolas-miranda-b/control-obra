@@ -132,7 +132,8 @@ def resumen_plan(res: Resultado, plan: Plan) -> dict[str, Any]:
         "p_a_tiempo": r4(c.p_a_tiempo(res.contractual)),
         "p50_fin": r2(c.percentil(0.5)),
         "p80_fin": r2(c.percentil(0.8)),
-        "costo_esperado_bs": round(dec.eac + plan.costo_extra + c.costo_tiempo(res.valor)),
+        "costo_esperado_bs": round(dec.esperado(plan).total),
+        "ahorro_esperado_bs": round(dec.esperado(dec.plan("nada")).total - dec.esperado(plan).total),
         "criticas": list(plan.programa.criticas),
         "cambios": [
             {
@@ -373,7 +374,8 @@ def resumen(res: Resultado) -> dict[str, Any]:
 
 
 def _csv(ruta: Path, filas: Sequence[dict[str, Any]]) -> Path:
-    with ruta.open("w", newline="", encoding="utf-8") as archivo:
+    # Con BOM: así Excel en español abre el CSV como UTF-8 y no rompe las tildes.
+    with ruta.open("w", newline="", encoding="utf-8-sig") as archivo:
         escritor = csv.DictWriter(archivo, fieldnames=list(filas[0]), lineterminator="\n")
         escritor.writeheader()
         for fila in filas:

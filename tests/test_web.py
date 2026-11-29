@@ -64,6 +64,9 @@ def test_las_cifras_cuadran(resultado: Resultado, datos: dict[str, Any]) -> None
     assert criticas == set(datos["ruta_critica"])
     opciones = {o["id"]: o for o in datos["decisiones"]["opciones"]}
     reco = datos["decisiones"]["recomendada"]
-    assert opciones[reco]["costo_final"] == min(o["costo_final"] for o in opciones.values())
+    # La recomendada es la de menor costo final esperado (Monte Carlo), no la del cronograma solo.
+    assert opciones[reco]["costo_esperado"] == min(o["costo_esperado"] for o in opciones.values())
+    for o in opciones.values():
+        assert o["ahorro_esperado"] == opciones["nada"]["costo_esperado"] - o["costo_esperado"]
     assert sum(datos["montecarlo"]["histograma"]["conteos"]["nada"]) == datos["montecarlo"]["corridas"]
     assert rutas(datos) <= forma_esperada()

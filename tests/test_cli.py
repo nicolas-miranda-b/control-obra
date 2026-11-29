@@ -31,17 +31,18 @@ def test_build_escribe_las_salidas(tmp_path: Path) -> None:
     )
     for nombre in nombres:
         assert (tmp_path / nombre).stat().st_size > 0
-    with (tmp_path / "actividades.csv").open(encoding="utf-8") as archivo:
+    with (tmp_path / "actividades.csv").open(encoding="utf-8-sig") as archivo:  # con BOM, para Excel
         actividades = list(csv.DictReader(archivo))
     assert len(actividades) == 30
     assert sum(int(a["presupuesto_bs"]) for a in actividades) == 19_880_000
     resumen = json.loads((tmp_path / "resumen.json").read_text(encoding="utf-8"))
     assert resumen["unidades"]["horizonte"] == "semanal"
     assert resumen["corte"]["semana"] == 40
-    with (tmp_path / "decisiones.csv").open(encoding="utf-8") as archivo:
+    assert (tmp_path / "decisiones.csv").read_bytes()[:3] == b"\xef\xbb\xbf"
+    with (tmp_path / "decisiones.csv").open(encoding="utf-8-sig") as archivo:
         decisiones = list(csv.DictReader(archivo))
     assert [d["id"] for d in decisiones] == ["nada", "acelerar", "renegociar", "combinar"]
-    assert resumen["decisiones"]["recomendada"] == min(decisiones, key=lambda d: int(d["costo_final_bs"]))["id"]
+    assert resumen["decisiones"]["recomendada"] == min(decisiones, key=lambda d: int(d["costo_esperado_bs"]))["id"]
 
 
 def test_otra_corrida_no_pisa_las_salidas_del_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

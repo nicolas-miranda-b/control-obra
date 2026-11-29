@@ -78,6 +78,7 @@ $.decisiones.con_riesgo.probabilidad_objetivo
 $.decisiones.opciones
 $.decisiones.opciones[]
 $.decisiones.opciones[].ahorro
+$.decisiones.opciones[].ahorro_esperado
 $.decisiones.opciones[].cambios
 $.decisiones.opciones[].cambios[]
 $.decisiones.opciones[].cambios[].antes

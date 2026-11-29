@@ -5,9 +5,10 @@
 3. Al corte: el valor ganado, las tres EAC y earned schedule.
 4. La validación en la obra del caso y en las réplicas: elige la fórmula de EAC.
 5. La replanificación CPM desde el corte y la proyección de la curva S.
-6. Las dos decisiones (y su combinación), con el costo final de cada una.
-7. El Monte Carlo de cada decisión y de los puntos de las curvas de aceleración.
-8. La línea base (las reglas de la obra) y la sensibilidad de la decisión.
+6. Las dos decisiones (y su combinación): cada punto de las curvas de aceleración se mira con
+   el Monte Carlo y se elige el de menor costo final esperado.
+7. El Monte Carlo de cada decisión elegida y de los puntos de las curvas de aceleración.
+8. La referencia sin valor ganado (las reglas de la obra) y la sensibilidad de la decisión.
 """
 
 from __future__ import annotations
@@ -19,10 +20,10 @@ from numpy.typing import NDArray
 
 from obra.config import FLUJO_MONTECARLO, FLUJO_OBRA, Parametros
 from obra.cpm import Programa, calcular
-from obra.decisiones import Decisiones, Valor, decidir, valor_del_tiempo
+from obra.decisiones import Decisiones, Evaluar, Valor, decidir, valor_del_tiempo
 from obra.formato import semana_de
 from obra.linea_base import LineaBase, linea_base
-from obra.montecarlo import CurvaRiesgo, Riesgo, curva_riesgo, montecarlo
+from obra.montecarlo import CurvaRiesgo, Riesgo, curva_riesgo, esperanza, extracciones, montecarlo
 from obra.red import Red, obra
 from obra.replan import Replan, proyeccion, replanificar
 from obra.sensibilidad import Sensibilidad, sensibilidad
@@ -49,6 +50,7 @@ class Resultado:
     replan: Replan
     proyeccion: tuple[Vector, Vector, Vector]  # semanas, EV y AC proyectados desde el corte
     valor: Valor
+    evaluar: Evaluar  # cronograma → semanas de obra y de atraso esperadas (el Monte Carlo)
     decisiones: Decisiones
     riesgo: Riesgo
     curvas_riesgo: dict[str, CurvaRiesgo]
@@ -98,10 +100,12 @@ def ejecutar(params: Parametros) -> Resultado:
     replan = replanificar(red, avance, params.corte)
     proy = proyeccion(replan, ind.ev, ind.ac, ind.factor_restante(formula))
     valor = valor_del_tiempo(params, base.duracion)
-    dec = decidir(replan, ind.eac[formula], valor, params)
-
     rng_mc = np.random.default_rng([params.semilla, FLUJO_MONTECARLO])
-    riesgo, x = montecarlo(replan, {p.id: p.duraciones for p in dec.planes}, params.riesgo, valor.contractual, rng_mc)
+    x = extracciones(replan, params.riesgo, params.riesgo.corridas, rng_mc)
+    evaluar = esperanza(replan, params.riesgo, x, valor.contractual)
+    dec = decidir(replan, ind.eac[formula], valor, params, evaluar)
+
+    riesgo = montecarlo(replan, {p.id: p.duraciones for p in dec.planes}, params.riesgo, valor.contractual, x)
     reneg = dec.plan("renegociar")
     curvas = {"acelerar": curva_riesgo(replan, params.riesgo, x, "acelerar", dec.curva_acelerar, dec.eac, valor)}
     if reneg.disponible:
@@ -123,9 +127,10 @@ def ejecutar(params: Parametros) -> Resultado:
         replan=replan,
         proyeccion=proy,
         valor=valor,
+        evaluar=evaluar,
         decisiones=dec,
         riesgo=riesgo,
         curvas_riesgo=curvas,
         linea_base=linea_base(ind),
-        sensibilidad=sensibilidad(dec, params),
+        sensibilidad=sensibilidad(dec, params, evaluar),
     )

@@ -15,11 +15,14 @@ independientes entre partidas (ver «Límites» en el README).
 Con cada corrida se hace el CPM de lo que falta (vectorizado: las 5.000 corridas en un lote).
 Salen la distribución de la fecha de fin, la probabilidad de terminar en la fecha contractual
 y el **índice de criticidad** de cada partida: en qué fracción de las corridas es crítica.
+
+Las decisiones se eligen con este Monte Carlo (``esperanza``): las semanas de obra y de atraso
+esperadas de cada punto de las curvas de aceleración dan su costo final esperado.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -69,11 +72,14 @@ class Corridas:
         """La semana de fin de cada corrida."""
         return np.maximum(np.ceil(self.fin - 1e-9), 1).astype(np.int64)
 
+    def esperanza(self, contractual: int) -> tuple[float, float]:
+        """Semanas de obra y semanas de atraso esperadas (la media de las corridas)."""
+        semanas = self.semanas()
+        return float(np.mean(semanas)), float(np.mean(np.maximum(semanas - contractual, 0)))
+
     def costo_tiempo(self, valor: Valor) -> float:
         """Gastos generales y multa esperados, en Bs."""
-        semanas = self.semanas()
-        atraso = np.maximum(semanas - valor.contractual, 0)
-        return float(np.mean(valor.gastos_generales * semanas + valor.multa * atraso))
+        return valor.esperado(*self.esperanza(valor.contractual))
 
 
 def correr(replan: Replan, s: SupuestosRiesgo, m: Vector, x: Vector) -> Corridas:
@@ -150,19 +156,28 @@ def curva_riesgo(
     return CurvaRiesgo(plan, tuple(puntos))
 
 
+def esperanza(
+    replan: Replan, s: SupuestosRiesgo, x: Vector, contractual: int
+) -> Callable[[Vector], tuple[float, float]]:
+    """Para elegir las decisiones: un cronograma → sus semanas de obra y de atraso esperadas."""
+
+    def evaluar(m: Vector) -> tuple[float, float]:
+        return correr(replan, s, m, x).esperanza(contractual)
+
+    return evaluar
+
+
 def montecarlo(
     replan: Replan,
     planes: Mapping[str, Vector],
     s: SupuestosRiesgo,
     contractual: int,
-    rng: np.random.Generator,
-) -> tuple[Riesgo, Vector]:
-    """Corre el Monte Carlo de cada cronograma con las mismas extracciones (y las devuelve)."""
-    x = extracciones(replan, s, s.corridas, rng)
-    riesgo = Riesgo(
+    x: Vector,
+) -> Riesgo:
+    """Corre el Monte Carlo de cada cronograma con las mismas extracciones ``x``."""
+    return Riesgo(
         replan=replan,
         corridas=s.corridas,
         contractual=contractual,
         por_plan={id: correr(replan, s, m, x) for id, m in planes.items()},
     )
-    return riesgo, x

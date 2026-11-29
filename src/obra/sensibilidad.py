@@ -1,7 +1,8 @@
 """Sensibilidad de la decisión: qué supuesto, movido solo, cambiaría la recomendación.
 
-Se mueve **un supuesto a la vez** y se vuelve a elegir entre las cuatro opciones, con el punto
-de aceleración que mejor convenga en cada escenario:
+Se mueve **un supuesto a la vez** y se vuelve a elegir entre las cuatro opciones por su costo
+final esperado (con el Monte Carlo), con el punto de aceleración que mejor convenga en cada
+escenario:
 
 * la **multa** por semana de atraso (de ×0, sin multa, a ×2);
 * los **gastos generales** por semana;
@@ -9,7 +10,15 @@ de aceleración que mejor convenga en cada escenario:
   escala igual, así que solo cambia hasta dónde conviene acelerar);
 * el **costo de renegociar** el ascensor;
 * las **semanas que gana la entrega** si se renegocia (lo que promete el proveedor): cambia el
-  cronograma de partida de la combinación, así que se recalcula su curva.
+  cronograma de partida de la combinación, así que se recalcula su curva y su Monte Carlo.
+
+Los cuatro primeros no cambian ningún cronograma: el costo esperado de cada punto se recalcula
+con las semanas de obra y de atraso esperadas que ya tiene.
+
+Un empate al boliviano con una opción que hace menos sí cuenta como cambio, pero se marca
+(``Escenario.empata``): pasa cuando ya no conviene acelerar y «renegociar y acelerar» queda igual a
+«renegociar» (o «acelerar» igual a «no hacer nada»). La decisión cambia, aunque las dos opciones
+cuesten lo mismo: se deja de acelerar.
 
 El **quiebre** de cada supuesto es el valor en que otra opción pasa a costar menos que la
 recomendada. Se busca en una grilla fina y se afina por bisección. Uno fuera de
@@ -23,7 +32,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from obra.config import Parametros
-from obra.decisiones import IDS, Curva, Decisiones, Valor, curva_aceleracion, renegociado
+from obra.decisiones import IDS, Curva, Decisiones, Evaluar, Valor, con_riesgo, curva_aceleracion, renegociado
 
 FACTORES = ("multa", "gastos_generales", "costo_acelerar", "costo_renegociar", "semanas_renegociacion")
 NOMBRE_FACTOR = {
@@ -79,9 +88,10 @@ class Supuestos:
 class Evaluador:
     """Elige la mejor opción para unos supuestos, con las curvas de aceleración ya calculadas."""
 
-    def __init__(self, dec: Decisiones, params: Parametros) -> None:
+    def __init__(self, dec: Decisiones, params: Parametros, evaluar: Evaluar) -> None:
         self.dec = dec
         self.params = params
+        self.evaluar = evaluar
         self.base = Supuestos(
             multa=dec.valor.multa,
             gastos_generales=dec.valor.gastos_generales,
@@ -97,24 +107,23 @@ class Evaluador:
         if clave not in self._curvas:
             r, s = self.dec.replan, self.params.decision
             dur, _ = renegociado(r, r.duraciones, s.renegociar_actividad, semanas)
-            self._curvas[clave] = curva_aceleracion(r, dur, s.max_frentes)
+            self._curvas[clave] = con_riesgo(curva_aceleracion(r, dur, s.max_frentes), self.evaluar)
         return self._curvas[clave]
 
     def totales(self, s: Supuestos) -> dict[str, tuple[float, float]]:
-        """Costo final y semana de fin (fin continuo) de cada opción disponible."""
+        """Costo final esperado y fin del cronograma de cada opción disponible."""
         valor = Valor(s.gastos_generales, s.multa, self.dec.valor.contractual)
         eac = self.dec.eac
         a = self.dec.curva_acelerar
-        salida = {"nada": (eac + valor.tiempo(a.candidatos[0].fin), a.candidatos[0].fin)}
+        salida = {"nada": (eac + a.inicio.esperado(valor), a.inicio.fin)}
         mejor_a = a.mejor(eac, 0.0, valor, s.escala_acelerar)
-        salida["acelerar"] = (eac + s.escala_acelerar * mejor_a.costo + valor.tiempo(mejor_a.fin), mejor_a.fin)
+        salida["acelerar"] = (eac + s.escala_acelerar * mejor_a.costo + mejor_a.esperado(valor), mejor_a.fin)
         if self.disponible:
             c = self._curva_combinar(s.semanas_renegociacion)
-            reneg = c.candidatos[0]
-            salida["renegociar"] = (eac + s.costo_renegociar + valor.tiempo(reneg.fin), reneg.fin)
+            salida["renegociar"] = (eac + s.costo_renegociar + c.inicio.esperado(valor), c.inicio.fin)
             mejor_c = c.mejor(eac, s.costo_renegociar, valor, s.escala_acelerar)
             salida["combinar"] = (
-                eac + s.costo_renegociar + s.escala_acelerar * mejor_c.costo + valor.tiempo(mejor_c.fin),
+                eac + s.costo_renegociar + s.escala_acelerar * mejor_c.costo + mejor_c.esperado(valor),
                 mejor_c.fin,
             )
         return salida
@@ -124,7 +133,7 @@ class Evaluador:
 
 
 def _ganador(totales: dict[str, tuple[float, float]]) -> str:
-    """La opción de menor costo final; a igualdad, la primera de ``IDS`` (la que menos hace)."""
+    """La opción de menor costo final esperado; a igualdad, la primera de ``IDS`` (la que menos hace)."""
     return min(totales, key=lambda p: (round(totales[p][0]), IDS.index(p)))
 
 
@@ -134,9 +143,10 @@ class Escenario:
     multiplicador: float
     valor: float  # en la unidad del factor
     ganador: str
-    totales: dict[str, float]  # costo final de cada opción
+    totales: dict[str, float]  # costo final esperado de cada opción
     cambia: bool  # el ganador no es el del caso base
     recomendada_base: str
+    empata: bool = False  # cambia, pero cuesta lo mismo: la recomendada quedó igual al ganador (sin acelerar)
 
     @property
     def ventaja(self) -> float:
@@ -171,6 +181,10 @@ class Sensibilidad:
     @property
     def cambios(self) -> int:
         return sum(e.cambia for e in self.escenarios)
+
+    @property
+    def empates(self) -> int:
+        return sum(e.empata for e in self.escenarios)
 
 
 def _multiplicadores(factor: str, params: Parametros) -> tuple[float, ...]:
@@ -212,8 +226,8 @@ def _quiebre(ev: Evaluador, factor: str, reco: str, lado: str, rango: tuple[floa
     return Quiebre(factor, None, None, None, False, lado)
 
 
-def sensibilidad(dec: Decisiones, params: Parametros) -> Sensibilidad:
-    ev = Evaluador(dec, params)
+def sensibilidad(dec: Decisiones, params: Parametros, evaluar: Evaluar) -> Sensibilidad:
+    ev = Evaluador(dec, params, evaluar)
     reco = ev.ganador(ev.base)
     escenarios = []
     for factor in FACTORES:
@@ -223,6 +237,7 @@ def sensibilidad(dec: Decisiones, params: Parametros) -> Sensibilidad:
             s = ev.base.con(factor, m, ev.base)
             totales = ev.totales(s)
             ganador = _ganador(totales)
+            cambia = ganador != reco
             escenarios.append(
                 Escenario(
                     factor=factor,
@@ -230,8 +245,9 @@ def sensibilidad(dec: Decisiones, params: Parametros) -> Sensibilidad:
                     valor=s.valor(factor),
                     ganador=ganador,
                     totales={p: v[0] for p, v in totales.items()},
-                    cambia=ganador != reco,
+                    cambia=cambia,
                     recomendada_base=reco,
+                    empata=cambia and reco in totales and round(totales[reco][0]) == round(totales[ganador][0]),
                 )
             )
     rango = params.sensibilidad.rango_quiebre

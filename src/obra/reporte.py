@@ -32,7 +32,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
-from obra.decisiones import NOMBRE, Curva, Plan
+from obra.decisiones import NOMBRE, Curva, Plan, Punto
 from obra.formato import (
     bs,
     bs_en,
@@ -51,13 +51,14 @@ from obra.formato import (
 from obra.linea_base import REGLA_COSTO, REGLA_FECHA
 from obra.montecarlo import PuntoRiesgo
 from obra.pipeline import Resultado
+from obra.replan import entrega_conocida
 from obra.salidas import AVISO
 from obra.sensibilidad import FACTORES, NOMBRE_FACTOR, Escenario, Quiebre, extremos
 from obra.validacion import METODOS_COSTO, METODOS_FECHA, NOMBRE_METODO
 from obra.valor_ganado import FORMULA_CORTA, FORMULAS, NOMBRE_FORMULA, SUPUESTO_FORMULA
 
 # Paleta (ver docs/metodo.md): azul, naranja y aqua, en ese orden, validados para daltonismo
-# (ΔE ≥ 10,8 entre todos los pares con protanopia, deuteranopia y tritanopia). El naranja y el
+# (ΔE mínimo de 10,8 entre los pares con daltonismo; lo calcula tests/test_paleta.py). El naranja y el
 # aqua no llegan a 3:1 sobre blanco: cada serie lleva además su marcador y su rótulo directo.
 AZUL, NARANJA, AQUA = "#257de0", "#f47230", "#00b894"
 TINTA, TINTA_2, GRILLA, EJE, SUPERFICIE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
@@ -367,6 +368,13 @@ def figura_decisiones(res: Resultado, ruta: Path) -> None:
     izq.axvline(valor.contractual, color=TINTA, linewidth=1.0, linestyle=(0, (1, 1.5)))
     izq.text(valor.contractual, 1.0, f" contrato: semana {valor.contractual}", fontsize=7.6, color=TINTA,
              transform=izq.get_xaxis_transform(), va="top", ha="left")  # fmt: skip
+    elegida = dec.recomendada
+    if elegida.costo_acelerar > 0:
+        izq.axvline(elegida.fin, color=NARANJA, linewidth=1.4, linestyle=(0, (3, 2)))
+        # Entre las dos líneas de lo que ahorra una semana, donde no hay escalones.
+        izq.text(elegida.fin, (valor.gastos_generales + con_multa) / 2e3,
+                 f" punto elegido: {decimal(elegida.fin, 1)}\n (menor costo esperado)",
+                 fontsize=7.6, color=TINTA, va="center", ha="left")  # fmt: skip
     izq.set_xlim(tarde, temprano)
     izq.set_ylim(0, max(max(p.marginal for p in todos) / 1e3, con_multa / 1e3) * 1.18)
     izq.set_xlabel("Fin de la obra (semana), de más tarde a más temprano")
@@ -382,7 +390,7 @@ def figura_decisiones(res: Resultado, ruta: Path) -> None:
     for plan in dec.planes:
         if not plan.disponible:
             continue
-        total = dec.costo(plan).total / 1e6
+        total = dec.esperado(plan).total / 1e6
         xs.append(plan.semana_fin)
         ys.append(total)
         es_reco = plan.id == reco.id
@@ -397,7 +405,7 @@ def figura_decisiones(res: Resultado, ruta: Path) -> None:
             zorder=3,
         )
         der.annotate(
-            f"{plan.nombre}\n{bs(dec.costo(plan).total)}",
+            f"{plan.nombre}\n{bs(dec.esperado(plan).total)}",
             (plan.semana_fin, total),
             xytext=(7, 0),
             textcoords="offset points",
@@ -412,17 +420,17 @@ def figura_decisiones(res: Resultado, ruta: Path) -> None:
     der.set_ylim(min(ys) - 0.25 * rango - 0.02, max(ys) + 0.25 * rango + 0.02)
     der.xaxis.set_major_locator(MultipleLocator(1))
     der.yaxis.set_major_formatter(FuncFormatter(lambda v, _: decimal(v, 2)))
-    der.set_xlabel("Semana de fin (cronograma desde el corte)")
-    der.set_ylabel("Costo final, millones de Bs")
+    der.set_xlabel("Semana de fin del cronograma (desde el corte)")
+    der.set_ylabel("Costo final esperado, millones de Bs")
     der.grid(color=GRILLA, linewidth=0.6)
     der.set_axisbelow(True)
     _ejes_limpios(der)
-    der.set_title("Costo final y fin de cada opción", fontsize=9.5, loc="left", color=TINTA, weight="bold")
-    ahorro = dec.costo(dec.plan("nada")).total - dec.costo(reco).total
+    der.set_title("Costo final esperado y fin de cada opción", fontsize=9.5, loc="left", color=TINTA, weight="bold")
+    ahorro = dec.esperado(dec.plan("nada")).total - dec.esperado(reco).total
     figura.text(
         0.03,
         0.94,
-        f"{reco.nombre}: termina en la semana {reco.semana_fin} y ahorra {bs(ahorro)} frente a no hacer nada",
+        f"{reco.nombre}: cronograma en la semana {reco.semana_fin} y un ahorro esperado de {bs(ahorro)}",
         fontsize=12,
         color=TINTA,
         weight="bold",
@@ -430,8 +438,8 @@ def figura_decisiones(res: Resultado, ruta: Path) -> None:
     figura.text(
         0.03,
         0.885,
-        "Costo final = costo directo (EAC) + costo de la decisión + gastos generales por semana + multa por semana "
-        "de atraso.",
+        "Costo final esperado = costo directo (EAC) + costo de la decisión + gastos generales y multa esperados con "
+        "el riesgo de lo que falta (Monte Carlo).",
         fontsize=8.5,
         color=TINTA_2,
     )
@@ -679,7 +687,13 @@ def figura_sensibilidad(res: Resultado, ruta: Path) -> None:
                 v + (0.012 if derecha_de_base else -0.012) * (derecha - izquierda + 2 * margen),
                 y,
                 f"{_valor_escenario(e)}: {miles(v)}"
-                + ("" if not e.cambia else f"\n(gana {NOMBRE[e.ganador].lower()})"),
+                + (
+                    ""
+                    if not e.cambia
+                    else "\n(deja de acelerar)"
+                    if e.empata
+                    else f"\n(gana {NOMBRE[e.ganador].lower()})"
+                ),
                 ha="left" if derecha_de_base else "right",
                 va="center",
                 fontsize=7.4,
@@ -717,7 +731,8 @@ def figura_sensibilidad(res: Resultado, ruta: Path) -> None:
     figura.text(
         0.03,
         0.885,
-        "Un supuesto a la vez, con el punto de aceleración que mejor convenga en cada escenario.",
+        "Un supuesto a la vez, por costo final esperado, con el punto de aceleración que mejor convenga en cada "
+        "escenario.",
         fontsize=8.5,
         color=TINTA_2,
     )
@@ -753,12 +768,25 @@ def escribir_figuras(res: Resultado, directorio: Path) -> list[Path]:
 # --------------------------------------------------------------------------- #
 
 
-def _tramo_siguiente(curva: Curva, fin: float) -> tuple[float, tuple[str, ...]] | None:
-    """El costo por semana y las partidas del tramo que sigue a un punto de la curva (más allá de ``fin``)."""
-    for paso_anterior, paso in zip(curva.pasos[:-1], curva.pasos[1:], strict=True):
-        if paso.fin < fin - 1e-6 and paso_anterior.fin >= fin - 1e-6:
-            return paso.marginal, paso.partidas
-    return None
+def semana_siguiente(res: Resultado, curva: Curva, punto: Punto) -> tuple[Punto, list[str]] | None:
+    """El punto de la curva que termina el cronograma una semana antes que ``punto``, y qué partidas acelera además.
+
+    Es el más barato que llega a esa semana (el cruce de la semana entera). Lo que cuesta pasar de
+    uno a otro es la diferencia de sus costos acumulados: puede combinar varios tramos.
+    """
+    siguiente = curva.con_fin(float(semana_de(punto.fin) - 1))
+    if siguiente is None:
+        return None
+    ids = res.replan.pendiente.ids
+    mas = [ids[k] for k in np.nonzero(punto.duraciones - siguiente.duraciones > 1e-6)[0]]
+    return siguiente, mas
+
+
+def _riesgo_de(res: Resultado, plan: str, punto: Punto) -> PuntoRiesgo:
+    """El Monte Carlo de un punto de la curva de «acelerar» o «combinar»."""
+    curva, _ = res.decisiones.curva(plan)
+    k = next(i for i, p in enumerate(curva.candidatos) if p is punto)
+    return res.curvas_riesgo[plan].puntos[k]
 
 
 def _acelera(res: Resultado, plan: Plan) -> str:
@@ -803,25 +831,28 @@ def por_que(res: Resultado) -> str:
             texto += "."
         partes.append(texto)
         if comb.costo_acelerar > 0:
+            punto = dec.punto("combinar")
             texto = (
                 f"**La combinación** renegocia y, con el ascensor fuera de la ruta crítica, acelera "
-                f"{_acelera(res, comb)} por {bs(comb.costo_acelerar)}, hasta la semana {comb.semana_fin}."
+                f"{_acelera(res, comb)} por {bs(comb.costo_acelerar)}: el cronograma termina en la semana "
+                f"{comb.semana_fin} ({decimal(comb.fin, 1)}), el punto de la curva de menor costo final esperado."
             )
-            siguiente = _tramo_siguiente(dec.curva_combinar, comb.fin)
-            semana_mas = valor.de_una_semana(comb.fin - 1)
+            siguiente = semana_siguiente(res, dec.curva_combinar, punto)
             if siguiente is not None:
-                marginal, grupo = siguiente
+                sig, grupo = siguiente
+                costo_mas = sig.costo - punto.costo
+                ahorra = punto.esperado(valor) - sig.esperado(valor)
                 como = (
                     f"hay que acelerar {lista([nombre(res, i) for i in grupo])} a la vez"
                     if len(grupo) > 1
                     else f"acelerando {nombre(res, grupo[0])}"
                 )
-                texto += (
-                    f" Ahí deja de convenir: la semana siguiente costaría {bs(marginal)} "
-                    f"({como})"
-                    f" y ahorraría {bs(semana_mas)}"
-                    + (" (ya no hay multa: solo gastos generales)." if valor.atraso(comb.fin - 1) == 0 else ".")
-                )
+                if costo_mas > ahorra:
+                    texto += (
+                        f" Ahí deja de convenir: llevar el cronograma a la semana {semana_de(sig.fin)} costaría "
+                        f"{bs(costo_mas)} más ({como}) y bajaría los gastos generales y la multa esperados solo "
+                        f"{bs(ahorra)}."
+                    )
             partes.append(texto)
     return " ".join(partes)
 
@@ -855,9 +886,18 @@ def _quien_acierta(res: Resultado) -> str:
     return f"En esta obra, a la semana {res.corte}, {costo}; {fecha_txt}."
 
 
+def nombre_rival(recomendada: str, rival: str | None) -> str:
+    """El nombre de la opción que pasa a ganar; si es la recomendada sin acelerar, lo dice."""
+    if recomendada == "combinar" and rival == "renegociar":
+        return "Renegociar el ascensor sin acelerar"
+    if recomendada == "acelerar" and rival == "nada":
+        return "No hacer nada (deja de convenir acelerar)"
+    return NOMBRE[rival or "nada"]
+
+
 def texto_quiebre(res: Resultado, q: Quiebre) -> str:
     reco = NOMBRE[res.sensibilidad.recomendada].lower()
-    rival = NOMBRE[q.rival or "nada"].lower()
+    rival = nombre_rival(res.sensibilidad.recomendada, q.rival).lower()
     if q.factor == "semanas_renegociacion":
         return (
             f"si el proveedor del ascensor adelanta la entrega menos de {semanas(q.valor or 0.0)} (en vez de "
@@ -883,7 +923,9 @@ def tabla_opciones(res: Resultado) -> str:
     dec = res.decisiones
     planes = [p for p in dec.planes if p.disponible]
     reco = dec.recomendada.id
-    total_nada = dec.costo(dec.plan("nada")).total
+    esp = {p.id: dec.esperado(p) for p in planes}
+    total_nada = dec.esperado(dec.plan("nada")).total
+    rg = res.riesgo.por_plan
     cab = ["", *[f"**{p.nombre}**" if p.id == reco else p.nombre for p in planes]]
     filas = [_fila(*cab), _fila("---", *["---:"] * len(planes))]
 
@@ -893,59 +935,61 @@ def tabla_opciones(res: Resultado) -> str:
         else:
             filas.append(_fila(titulo, *valores))
 
-    fila("Semana de fin (cronograma)", [str(p.semana_fin) for p in planes])
-    fila("Fecha de fin", [dia_semana(res, p.semana_fin) for p in planes])
-    fila("Semanas de atraso sobre el contrato", [str(dec.costo(p).semanas_atraso) for p in planes])
     fila("Costo de la decisión", [bs(p.costo_extra) for p in planes])
-    fila("Costo directo (EAC + decisión)", [bs(dec.costo(p).directo) for p in planes])
-    fila("Gastos generales", [bs(dec.costo(p).gastos_generales) for p in planes])
-    fila("Multa", [bs(dec.costo(p).multa) for p in planes])
-    fila("Costo final", [bs(dec.costo(p).total) for p in planes], negrita=True)
-    fila("Ahorro frente a no hacer nada", [bs(total_nada - dec.costo(p).total) for p in planes])
-    rg = res.riesgo.por_plan
+    fila("Semana de fin del cronograma", [str(p.semana_fin) for p in planes])
+    fila("Fecha de fin del cronograma", [dia_semana(res, p.semana_fin) for p in planes])
+    fila("Probabilidad de cumplir el contrato", [pct(rg[p.id].p_a_tiempo(res.contractual)) for p in planes])
     fila(
-        "Probabilidad de cumplir el contrato (Monte Carlo)", [pct(rg[p.id].p_a_tiempo(res.contractual)) for p in planes]
-    )
-    fila(
-        "Semana de fin: mediana y P80 (Monte Carlo)",
+        "Semana de fin: mediana y P80",
         [f"{semana_de(rg[p.id].percentil(0.5))} y {semana_de(rg[p.id].percentil(0.8))}" for p in planes],
     )
-    fila(
-        "Costo final esperado (Monte Carlo)",
-        [bs(dec.eac + p.costo_extra + rg[p.id].costo_tiempo(res.valor)) for p in planes],
-    )
+    fila("Costo directo (EAC + decisión)", [bs(esp[p.id].directo) for p in planes])
+    fila("Gastos generales esperados", [bs(esp[p.id].gastos_generales) for p in planes])
+    fila("Multa esperada", [bs(esp[p.id].multa) for p in planes])
+    fila("Costo final esperado", [bs(esp[p.id].total) for p in planes], negrita=True)
+    fila("Ahorro esperado frente a no hacer nada", [bs(total_nada - esp[p.id].total) for p in planes])
+    fila("Costo final si todo sale según el cronograma", [bs(dec.costo(p).total) for p in planes])
     return "\n".join(filas)
 
 
 def _riesgo_frase(res: Resultado) -> str:
-    """Lo que dice el Monte Carlo de la decisión recomendada y hasta dónde acelerar con riesgo."""
+    """Por qué se elige con el Monte Carlo: qué se elegiría con el cronograma solo y cuánto costaría."""
     dec = res.decisiones
     reco = dec.recomendada
     c = res.riesgo.por_plan[reco.id]
     p = c.p_a_tiempo(res.contractual)
+    p50, p80 = semana_de(c.percentil(0.5)), semana_de(c.percentil(0.8))
     texto = (
-        f"El cronograma de cada partida es su duración más probable, no su mediana: con el riesgo de lo que falta "
-        f"(Monte Carlo de {miles(res.riesgo.corridas)} corridas), {NOMBRE[reco.id].lower()} termina a tiempo en el "
-        f"**{pct(p)}** de las corridas; la mediana es la semana {semana_de(c.percentil(0.5))} y el P80, la "
-        f"{semana_de(c.percentil(0.8))}."
+        "El cronograma de cada partida es su duración más probable, no su mediana, y la cola del riesgo va hacia "
+        f"después: {NOMBRE[reco.id].lower()} termina a tiempo en el **{pct(p)}** de las corridas; "
+        + (
+            f"la mediana y el P80 caen en la semana {p50}"
+            if p50 == p80
+            else f"la mediana es la semana {p50} y el P80, la {p80}"
+        )
+        + "."
     )
     curva = res.curvas_riesgo.get(reco.id)
     if curva is not None:
-        opt = curva.optimo
-        objetivo = res.params.riesgo.objetivo
-        meta = curva.para(objetivo)
-        ahora = reco.costo_acelerar
-        if opt.costo_acelerar > ahora + 1:
+        elegido, ref = dec.punto(reco.id), dec.cronograma(reco.id)
+        if ref is not elegido:
+            r_ref = _riesgo_de(res, reco.id, ref)
+            _, extra = dec.curva(reco.id)
+            semana_ref = semana_de(ref.fin)
             texto += (
-                f" Con el riesgo a la vista conviene acelerar algo más: hasta {bs(opt.costo_acelerar)} de aceleración "
-                f"(cronograma en la semana {semana_de(opt.fin)}) el costo esperado baja a {bs(opt.costo_esperado)} y "
-                f"la probabilidad de cumplir sube a {pct(opt.p_a_tiempo)}."
+                f" Elegida solo con el cronograma, {NOMBRE[reco.id].lower()} pararía en {bs(ref.costo)} de "
+                "aceleración, "
+                f"con el cronograma en la semana {semana_ref}"
+                + (" (justo la fecha contractual)" if semana_ref == res.contractual else "")
+                + f": costaría {bs(dec.eac + extra + ref.costo + res.valor.tiempo(ref.fin))} si todo saliera según lo "
+                f"más probable, pero cumpliría en el {pct(r_ref.p_a_tiempo)} de las corridas y su costo esperado sería "
+                f"{bs(dec.esperado_de(reco.id, ref))}, {bs(dec.esperado_de(reco.id, ref) - dec.esperado(reco).total)} "
+                "más que el de la recomendada."
             )
-        elif opt.costo_acelerar < ahora - 1:
-            texto += f" Con el riesgo a la vista conviene acelerar menos: {bs(opt.costo_acelerar)}."
         else:
-            texto += " Con el riesgo a la vista, el punto de aceleración no cambia."
-        texto += " " + _meta(objetivo, meta, opt)
+            texto += " Con el cronograma solo se elegiría el mismo punto de aceleración."
+        objetivo = res.params.riesgo.objetivo
+        texto += " " + _meta(objetivo, curva.para(objetivo), curva.optimo)
     return texto
 
 
@@ -963,16 +1007,18 @@ def bloque_recomendacion(res: Resultado) -> str:
     dec, ind = res.decisiones, res.indicadores
     reco = dec.recomendada
     nada = dec.plan("nada")
-    cf_reco, cf_nada = dec.costo(reco), dec.costo(nada)
-    ahorro = cf_nada.total - cf_reco.total
+    e_reco, e_nada = dec.esperado(reco), dec.esperado(nada)
+    ahorro = e_nada.total - e_reco.total
+    c = res.riesgo.por_plan[reco.id]
+    p = c.p_a_tiempo(res.contractual)
     titular = {
         "nada": "**No conviene ninguna de las dos decisiones**: cada semana que adelantan cuesta más de lo que ahorra.",
         "acelerar": f"**Acelerar {_acelera(res, reco)}.**",
         "renegociar": "**Renegociar la entrega del ascensor.**",
         "combinar": f"**Renegociar la entrega del ascensor y acelerar {_acelera(res, reco)}.**",
     }[reco.id]
-    gg_ahorro = cf_nada.gastos_generales - cf_reco.gastos_generales
-    multa_ahorro = cf_nada.multa - cf_reco.multa
+    gg_ahorro = e_nada.gastos_generales - e_reco.gastos_generales
+    multa_ahorro = e_nada.multa - e_reco.multa
     lineas = [
         f"Semilla {res.params.semilla}. Montos en **Bs**; tiempo en **semanas de obra** (horizonte semanal). "
         "**La obra, su avance, sus costos y sus atrasos son simulados; presupuesto, plazos, multa y costos de "
@@ -987,18 +1033,19 @@ def bloque_recomendacion(res: Resultado) -> str:
                 if reco.costo_renegociar > 0 and reco.costo_acelerar > 0
                 else ""
             )
-            + f", adelanta el fin del cronograma de la semana {nada.semana_fin} a la **{reco.semana_fin}**"
+            + f" y adelanta el fin del cronograma de la semana {nada.semana_fin} a la **{reco.semana_fin}**"
             + (" (la fecha contractual)" if reco.semana_fin == res.contractual else "")
-            + f"; con el riesgo de lo que falta, la mediana es la semana "
-            f"{semana_de(res.riesgo.por_plan[reco.id].percentil(0.5))}. Baja el costo final"
-            + f" de {bs(cf_nada.total)} a **{bs(cf_reco.total)}**: {bs(ahorro)} menos, porque "
-            f"ahorra {semanas(nada.semana_fin - reco.semana_fin)} de gastos generales ({bs(gg_ahorro)})"
+            + f". Con el riesgo de lo que falta (Monte Carlo de {miles(res.riesgo.corridas)} corridas), el costo final "
+            f"esperado baja de {bs(e_nada.total)} a **{bs(e_reco.total)}**: **{bs(ahorro)} menos**, porque en promedio "
+            f"la obra termina {semanas(e_nada.semanas - e_reco.semanas)} antes ({bs(gg_ahorro)} de gastos generales)"
             + (
-                f" y {semanas(cf_nada.semanas_atraso - cf_reco.semanas_atraso)} de multa ({bs(multa_ahorro)})"
-                if multa_ahorro > 0
+                f" y paga {semanas(e_nada.atraso - e_reco.atraso)} menos de multa ({bs(multa_ahorro)})"
+                if multa_ahorro > 0.5
                 else ""
             )
-            + "."
+            + f". Termina a tiempo en el {pct(p)} de las corridas, con la mediana en la semana "
+            f"{semana_de(c.percentil(0.5))}"
+            + (": no asegura la fecha contractual, achica la multa esperada." if p < 0.5 else ".")
         )
     else:
         lineas.append(titular)
@@ -1020,11 +1067,12 @@ def bloque_recomendacion(res: Resultado) -> str:
         "",
         f"**Por qué.** {por_que(res)}",
         "",
-        "**Las cuatro opciones, recalculando el CPM desde el corte:**",
+        f"**Las cuatro opciones, recalculando el CPM desde el corte y con el riesgo de lo que falta (Monte Carlo de "
+        f"{miles(res.riesgo.corridas)} corridas):**",
         "",
         tabla_opciones(res),
         "",
-        f"**Con riesgo.** {_riesgo_frase(res)}",
+        f"**Por qué con riesgo.** {_riesgo_frase(res)}",
     ]
     quiebres = _quiebres_en_rango(res)
     if quiebres:
@@ -1194,13 +1242,14 @@ def _por_que_formula(res: Resultado) -> str:
     partes = []
     if res.formula == "cpi":
         partes.append(
-            "En esta obra el sobrecosto no es un accidente de las primeras partidas: sale del rendimiento de las "
-            "cuadrillas, de la lluvia y de los precios, y sigue en lo que falta. La EAC 2 supone que no se repite y "
-            f"se queda corta (sesgo {pct(sesgos['presupuesto'], signo=True)}); la EAC 3 cobra el atraso dos veces, "
-            f"porque el atraso ya está en el CPI (sesgo {pct(sesgos['cpi_spi'], signo=True)}). La EAC 1 se pasa un "
-            f"poco ({pct(sesgos['cpi'], signo=True)}): las primeras partidas, a la intemperie y con acero, tuvieron "
-            "más sobrecosto que el promedio de lo que falta."
+            "En las obras simuladas el sobrecosto no es un accidente de las primeras partidas: sale del rendimiento "
+            "de las cuadrillas, de la lluvia y de los precios, y sigue en lo que falta. La EAC 2 supone que no se "
+            f"repite y se queda corta (sesgo {pct(sesgos['presupuesto'], signo=True)}); la EAC 3 cobra el atraso dos "
+            f"veces, porque el atraso ya está en el CPI (sesgo {pct(sesgos['cpi_spi'], signo=True)}). La EAC 1 se "
+            f"pasa un poco ({pct(sesgos['cpi'], signo=True)}): las primeras partidas, a la intemperie y con acero, "
+            "tuvieron más sobrecosto que el promedio de lo que falta."
         )
+        partes.append(_sobrecosto_del_caso(res))
     else:
         partes.append(
             f"Sesgos en esos cortes: EAC 1 {pct(sesgos['cpi'], signo=True)}, "
@@ -1208,6 +1257,24 @@ def _por_que_formula(res: Resultado) -> str:
             f"y EAC 3 {pct(sesgos['cpi_spi'], signo=True)}."
         )
     return " ".join(partes)
+
+
+def _sobrecosto_del_caso(res: Resultado) -> str:
+    """El sobrecosto de lo hecho y el de lo que faltaba, en la obra del caso simulada hasta el final."""
+    ind, av, lb = res.indicadores, res.avance, res.linea_base
+    hecho = 1 / ind.cpi - 1
+    falta = (av.costo_final - ind.ac) / (ind.bac - ind.ev) - 1
+    texto = (
+        f"En la obra del caso, lo hecho va {pct(hecho)} por encima del presupuesto y lo que faltaba terminó "
+        f"{pct(falta, signo=falta < 0)} {'por encima' if falta >= 0 else 'por debajo'}"
+    )
+    regla_mejor = abs(lb.costo_regla / av.costo_final - 1) < abs(res.eac / av.costo_final - 1)
+    if 0 <= falta < hecho and regla_mejor:
+        return texto + (
+            ": el sobrecosto siguió, pero menos que en lo hecho, y por eso en esta obra acierta mejor la regla (ver "
+            "«Referencia sin valor ganado»)."
+        )
+    return texto + "."
 
 
 def bloque_decisiones(res: Resultado) -> str:
@@ -1310,7 +1377,7 @@ def bloque_riesgo(res: Resultado) -> str:
         f"La obra simulada, sin decidir nada, termina en la semana {semana_de(res.avance.fin_obra)}: el percentil "
         f"{decimal(res.percentil_real * 100, 0)} del Monte Carlo de esa misma opción. "
         + (
-            "El ascensor llegó en la fecha corregida y lo que siguió anduvo mejor que la mediana del riesgo. Es una "
+            f"{_ascensor_a_tiempo(res)} anduvo mejor que la mediana del riesgo. Es una "
             f"sola obra: en las {res.validacion.n} de la validación, la fecha real queda por debajo de la mediana del "
             f"Monte Carlo en el {pct(res.validacion.cobertura(0.5), 0)} de los casos (ver «Validación»)."
             if res.percentil_real < 0.3
@@ -1318,6 +1385,16 @@ def bloque_riesgo(res: Resultado) -> str:
         ),
     ]
     return "\n".join(filas)
+
+
+def _ascensor_a_tiempo(res: Resultado) -> str:
+    """«El ascensor llegó en la fecha corregida y lo que siguió» o «Lo que siguió al corte», según la obra."""
+    actividad = res.params.decision.renegociar_actividad
+    k = res.red.indice[actividad]
+    pendiente = actividad in res.replan.pendiente.indice
+    if pendiente and abs(float(res.avance.fin[k]) - entrega_conocida(res.avance, res.corte, k)) < 0.05:
+        return "El ascensor llegó en la fecha corregida y lo que siguió"
+    return "Lo que siguió al corte"
 
 
 def bloque_linea_base(res: Resultado) -> str:
@@ -1459,11 +1536,21 @@ def bloque_sensibilidad(res: Resultado) -> str:
     sens = res.sensibilidad
     reco = NOMBRE[sens.recomendada]
     cambios = sens.cambios
+    empates = [e for e in sens.escenarios if e.empata]
+    resumen = (
+        f"Moviendo un supuesto a la vez y eligiendo por costo final esperado, «{reco.lower()}» gana **en "
+        f"{len(sens.escenarios) - cambios} de los {len(sens.escenarios)} escenarios**"
+    )
+    if empates:
+        resumen += (
+            f"; en {'otro' if len(empates) == 1 else f'otros {len(empates)}'} ("
+            + "; ".join(f"{NOMBRE_FACTOR[e.factor].lower()}: {_valor_escenario(e)}" for e in empates)
+            + ") deja de convenir acelerar y queda en «"
+            + "», «".join(sorted({NOMBRE[e.ganador].lower() for e in empates}))
+            + "», que cuesta lo mismo (ventaja de Bs 0)"
+        )
     filas = [
-        (
-            f"Moviendo un supuesto a la vez, «{reco.lower()}» gana **en {len(sens.escenarios) - cambios} de los "
-            f"{len(sens.escenarios)} escenarios**."
-        ),
+        resumen + ". Costos finales esperados, en Bs:",
         "",
         _fila(
             "Supuesto",
@@ -1481,14 +1568,15 @@ def bloque_sensibilidad(res: Resultado) -> str:
                 NOMBRE_FACTOR[e.factor],
                 _valor_escenario(e) + (" (caso base)" if math.isclose(e.multiplicador, 1.0) else ""),
                 _ganador(res, e),
-                "**sí**" if e.cambia else "no",
+                "**sí**, deja de acelerar" if e.empata else "**sí**" if e.cambia else "no",
                 bs(e.ventaja),
                 *[bs(e.totales[p]) if p in e.totales else "—" for p in ("nada", "acelerar", "renegociar", "combinar")],
             )
         )
     filas += [
         "",
-        f"**Quiebres:** con qué valor otra opción pasa a costar menos que «{reco.lower()}» (buscados entre "
+        f"**Quiebres:** con qué valor otra opción pasa a costar menos que «{reco.lower()}», o deja de convenir "
+        "acelerar (buscados entre "
         f"×{decimal(sens.rango[0], 1)} y ×{decimal(sens.rango[1], 1)} del caso base; las semanas de la "
         "renegociación, hasta el doble).",
         "",
@@ -1504,7 +1592,7 @@ def bloque_sensibilidad(res: Resultado) -> str:
                     valor = f"×{decimal(q.valor, 2)}"
                 else:
                     valor = f"{bs(q.valor)} (×{decimal(q.multiplicador or 0.0, 2)})"
-                filas.append(_fila(NOMBRE_FACTOR[factor], q.lado, valor, NOMBRE[q.rival or "nada"]))
+                filas.append(_fila(NOMBRE_FACTOR[factor], q.lado, valor, nombre_rival(sens.recomendada, q.rival)))
             else:
                 filas.append(_fila(NOMBRE_FACTOR[factor], q.lado, "sin quiebre en un rango razonable", "—"))
     cercano = _quiebre_cercano(res)
@@ -1516,7 +1604,7 @@ def bloque_sensibilidad(res: Resultado) -> str:
 def bloque_ingles(res: Resultado) -> str:
     dec, ind = res.decisiones, res.indicadores
     reco, nada = dec.recomendada, dec.plan("nada")
-    cf_reco, cf_nada = dec.costo(reco), dec.costo(nada)
+    e_reco, e_nada = dec.esperado(reco), dec.esperado(nada)
     nombres_en = {
         "nada": "doing nothing",
         "acelerar": "crashing critical activities",
@@ -1534,12 +1622,15 @@ def bloque_ingles(res: Resultado) -> str:
         f"formula in a {vr.n}-project validation) and finishes in week {nada.semana_fin}, "
         f"{nada.semana_fin - res.contractual} "
         f"weeks past the contract date (week {res.contractual}), because the lift supplier announced a late delivery. "
-        f"The best option is **{nombres_en[reco.id]}**: it costs {bs_en(reco.costo_extra)}, moves completion to week "
-        f"{reco.semana_fin} and lowers the final cost (direct cost, site overheads and delay penalties) from "
-        f"{bs_en(cf_nada.total)} to {bs_en(cf_reco.total)}, saving {bs_en(cf_nada.total - cf_reco.total)}. "
-        f"Risk tempers it: in a {res.riesgo.corridas:,}-run PERT Monte Carlo the chance of meeting the "
-        f"contract date is {c.p_a_tiempo(res.contractual) * 100:.0f} %, with a median finish in week "
-        f"{semana_de(c.percentil(0.5))}."
+        f"The best option, chosen by expected cost in a {res.riesgo.corridas:,}-run PERT Monte Carlo of the "
+        f"remaining work, is **{nombres_en[reco.id]}**: it costs {bs_en(reco.costo_extra)}, moves the scheduled "
+        f"completion to week {reco.semana_fin} and lowers the expected final cost (direct cost, site overheads and "
+        f"delay penalties) from {bs_en(e_nada.total)} to {bs_en(e_reco.total)}, saving "
+        f"{bs_en(e_nada.total - e_reco.total)}. "
+        + ("It does not secure the contract date: the" if c.p_a_tiempo(res.contractual) < 0.5 else "The")
+        + f" chance of meeting it is {c.p_a_tiempo(res.contractual) * 100:.0f} %, with a median finish in week "
+        f"{semana_de(c.percentil(0.5))}"
+        + ("; what it cuts is the expected penalty." if c.p_a_tiempo(res.contractual) < 0.5 else ".")
     )
 
 
@@ -1569,7 +1660,7 @@ def marcas(nombre: str) -> tuple[str, str]:
 TITULOS_FIGURAS = {
     "gantt.png": "Gantt: línea base, real y proyectado, con la ruta crítica",
     "curva_s.png": "Curva S: PV, EV y AC hasta el corte, y la proyección",
-    "decisiones.png": "Costo de adelantar cada semana y costo final de cada opción",
+    "decisiones.png": "Costo de adelantar cada semana y costo final esperado de cada opción",
     "montecarlo.png": "Monte Carlo: semana de fin sin decidir y con la decisión recomendada",
     "criticidad.png": "Índice de criticidad de lo que falta",
     "validacion.png": "Validación: error de cada pronóstico contra la obra simulada hasta el final",
@@ -1606,7 +1697,7 @@ def reporte_md(res: Resultado, figuras: list[Path], raiz_figuras: str) -> str:
         "",
         contenido["riesgo"],
         "",
-        "## Línea base: las reglas de la obra",
+        "## Referencia sin valor ganado: las reglas de la obra",
         "",
         contenido["linea-base"],
         "",
