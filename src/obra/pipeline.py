@@ -1,0 +1,131 @@
+"""El cálculo completo, en orden. Determinista con la semilla.
+
+1. La red de la obra y su CPM (la línea base del cronograma) y el PV semana a semana.
+2. La obra simulada hasta el final (la "verdad": lo que en una obra real se mediría).
+3. Al corte: el valor ganado, las tres EAC y earned schedule.
+4. La validación en la obra del caso y en las réplicas: elige la fórmula de EAC.
+5. La replanificación CPM desde el corte y la proyección de la curva S.
+6. Las dos decisiones (y su combinación), con el costo final de cada una.
+7. El Monte Carlo de cada decisión y de los puntos de las curvas de aceleración.
+8. La línea base (las reglas de la obra) y la sensibilidad de la decisión.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from obra.config import FLUJO_MONTECARLO, FLUJO_OBRA, Parametros
+from obra.cpm import Programa, calcular
+from obra.decisiones import Decisiones, Valor, decidir, valor_del_tiempo
+from obra.formato import semana_de
+from obra.linea_base import LineaBase, linea_base
+from obra.montecarlo import CurvaRiesgo, Riesgo, curva_riesgo, montecarlo
+from obra.red import Red, obra
+from obra.replan import Replan, proyeccion, replanificar
+from obra.sensibilidad import Sensibilidad, sensibilidad
+from obra.simulacion import Avance, eventos_del_caso, simular
+from obra.validacion import ValidacionObra, ValidacionReplicas, validar_obra, validar_replicas
+from obra.valor_ganado import Indicadores, curva_ac, curva_ev, curva_pv, indicadores
+
+Vector = NDArray[np.float64]
+
+
+@dataclass(frozen=True)
+class Resultado:
+    params: Parametros
+    red: Red
+    base: Programa  # la línea base del cronograma
+    avance: Avance  # la obra simulada hasta el final
+    pv: Vector  # PV acumulado, semana 0 a la última (de la línea base o de la obra real)
+    ev: Vector  # EV acumulado real, semana 0 al corte
+    ac: Vector  # AC acumulado real, semana 0 al corte
+    indicadores: Indicadores
+    validacion_obra: ValidacionObra
+    validacion: ValidacionReplicas
+    formula: str  # la EAC recomendada (la de menor error en las réplicas)
+    replan: Replan
+    proyeccion: tuple[Vector, Vector, Vector]  # semanas, EV y AC proyectados desde el corte
+    valor: Valor
+    decisiones: Decisiones
+    riesgo: Riesgo
+    curvas_riesgo: dict[str, CurvaRiesgo]
+    linea_base: LineaBase
+    sensibilidad: Sensibilidad
+
+    @property
+    def corte(self) -> int:
+        return self.params.corte
+
+    @property
+    def eac(self) -> float:
+        """El costo directo final estimado con la fórmula recomendada."""
+        return self.indicadores.eac[self.formula]
+
+    @property
+    def contractual(self) -> int:
+        return self.valor.contractual
+
+    @property
+    def semana_base(self) -> int:
+        return semana_de(self.base.duracion)
+
+    @property
+    def percentil_real(self) -> float:
+        """En qué percentil del Monte Carlo (sin decisión) cae la fecha real simulada de la obra."""
+        return float(np.mean(self.riesgo.por_plan["nada"].fin <= self.avance.fin_obra))
+
+
+def ejecutar(params: Parametros) -> Resultado:
+    red = obra()
+    base = calcular(red)
+    rng_obra = np.random.default_rng([params.semilla, FLUJO_OBRA])
+    avance = simular(red, params.simulacion, eventos_del_caso(params.eventos), params.inicio, rng_obra)
+    if not 1 <= params.corte < avance.fin_obra - 1:
+        raise ValueError(
+            f"el corte tiene que caer mientras la obra sigue abierta (entre la semana 1 y la "
+            f"{semana_de(avance.fin_obra) - 2}); llegó la semana {params.corte}"
+        )
+    ultima = max(semana_de(avance.fin_obra), semana_de(base.duracion))
+    pv = curva_pv(red, base, ultima)
+    ind = indicadores(red, base, avance, params.corte)
+    validacion_obra = validar_obra(red, base, avance, params.validacion.cortes_obra)
+    validacion = validar_replicas(red, base, params)
+    formula = validacion.formula_elegida
+
+    replan = replanificar(red, avance, params.corte)
+    proy = proyeccion(replan, ind.ev, ind.ac, ind.factor_restante(formula))
+    valor = valor_del_tiempo(params, base.duracion)
+    dec = decidir(replan, ind.eac[formula], valor, params)
+
+    rng_mc = np.random.default_rng([params.semilla, FLUJO_MONTECARLO])
+    riesgo, x = montecarlo(replan, {p.id: p.duraciones for p in dec.planes}, params.riesgo, valor.contractual, rng_mc)
+    reneg = dec.plan("renegociar")
+    curvas = {"acelerar": curva_riesgo(replan, params.riesgo, x, "acelerar", dec.curva_acelerar, dec.eac, valor)}
+    if reneg.disponible:
+        curvas["combinar"] = curva_riesgo(
+            replan, params.riesgo, x, "combinar", dec.curva_combinar, dec.eac + reneg.costo_renegociar, valor
+        )
+    return Resultado(
+        params=params,
+        red=red,
+        base=base,
+        avance=avance,
+        pv=pv,
+        ev=curva_ev(avance, params.corte),
+        ac=curva_ac(avance, params.corte),
+        indicadores=ind,
+        validacion_obra=validacion_obra,
+        validacion=validacion,
+        formula=formula,
+        replan=replan,
+        proyeccion=proy,
+        valor=valor,
+        decisiones=dec,
+        riesgo=riesgo,
+        curvas_riesgo=curvas,
+        linea_base=linea_base(ind),
+        sensibilidad=sensibilidad(dec, params),
+    )
