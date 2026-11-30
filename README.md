@@ -1,6 +1,6 @@
 # Control de una obra: dónde intervenir para que no se disparen el costo ni el plazo
 
-[![CI](https://github.com/nicolas-miranda-b/proyecto-3/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/proyecto-3/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/obra/>
+[![CI](https://github.com/nicolas-miranda-b/control-obra/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/control-obra/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/obra/>
 
 Un caso de decisión, no solo un tablero: un edificio de departamentos en Santa Cruz de la Sierra
 (Bolivia), con su cronograma por el método de la ruta crítica, su avance medido con valor ganado y
@@ -461,8 +461,8 @@ qué probabilidad se cumple.
 Python 3.12.
 
 ```bash
-git clone https://github.com/nicolas-miranda-b/proyecto-3
-cd proyecto-3
+git clone https://github.com/nicolas-miranda-b/control-obra
+cd control-obra
 python3.12 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 make reproducir   # build + report + export-web, unos 15 segundos

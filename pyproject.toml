@@ -36,8 +36,8 @@ dev = [
 obra = "obra.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/nicolas-miranda-b/proyecto-3"
-Repository = "https://github.com/nicolas-miranda-b/proyecto-3"
+Homepage = "https://github.com/nicolas-miranda-b/control-obra"
+Repository = "https://github.com/nicolas-miranda-b/control-obra"
 "Demo interactiva" = "https://nicolas-miranda-b.github.io/proyectos/obra/"
 
 [tool.hatch.build.targets.wheel]
