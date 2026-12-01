@@ -10,9 +10,11 @@ Semilla 20261129. Montos en **Bs**; tiempo en **semanas de obra** (horizonte sem
 
 **Renegociar la entrega del ascensor y acelerar contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas.** Cuesta Bs 208.108 (Bs 95.000 la renegociación y Bs 113.108 acelerar) y adelanta el fin del cronograma de la semana 78 a la **72** (la fecha contractual). Con el riesgo de lo que falta (Monte Carlo de 5.000 corridas), el costo final esperado baja de Bs 25.312.151 a **Bs 24.979.691**: **Bs 332.460 menos**, porque en promedio la obra termina 5,4 semanas antes (Bs 216.232 de gastos generales) y paga 5,4 semanas menos de multa (Bs 324.336). Termina a tiempo en el 6,2 % de las corridas, con la mediana en la semana 74: no asegura la fecha contractual, achica la multa esperada.
 
+**Comprobada simulándola:** aplicada a la obra simulada en 300 futuros desde la semana 40, ahorra Bs 305.559 en promedio (IC 95 %: Bs 296.226 a Bs 314.892), es la más barata de las cuatro en el 96 % de los futuros y termina a tiempo en el 22 % (ver «La decisión, simulada»).
+
 **Cómo va (semana 40, 28 de noviembre de 2026).** Va 3,8 semanas atrasada (earned schedule) y un 9,3 % por encima del presupuesto de lo hecho: **SPI 0,88 y CPI 0,92**. Hizo el 49,4 % de la obra (en Bs de presupuesto) cuando la línea base decía 56,3 %, y gastó Bs 10.721.574 en lo que estaba presupuestado en Bs 9.811.958.
 
-**Cuánto va a costar y cuándo termina, sin decidir nada.** Costo directo final: **Bs 21,72 millones** (EAC 1 = BAC / CPI, la fórmula que mejor acierta en la validación), Bs 1.842.971 más que el presupuesto. Fin: **semana 78 (21 de agosto de 2027)** según earned schedule, 6 semanas después de la fecha contractual (semana 72); la replanificación CPM, que ya sabe del atraso del ascensor, da la semana 78. La ruta crítica de lo que falta es ascensores: fabricación e importación (A26), ascensores: montaje y puesta en marcha (A27) y limpieza final y entrega (A30).
+**Cuánto va a costar y cuándo termina, sin decidir nada.** Costo directo final: **Bs 21,72 millones** (EAC 1 = BAC / CPI, la fórmula que mejor acierta en la validación), Bs 1.842.971 más que el presupuesto. Fin: **semana 78 (21 de agosto de 2027)** según earned schedule, 6 semanas después de la fecha contractual (semana 72); la replanificación CPM, que ya sabe del atraso del ascensor, da la semana 78. La ruta crítica de lo que falta es ascensores: fabricación e importación (A26), ascensores: montaje y puesta en marcha (A27) y limpieza final y entrega (A30). El pronóstico que aprende del avance (validado fuera de muestra, ver «Pronóstico que aprende») da la semana 78 y Bs 21,47 millones.
 
 **Por qué.** **Acelerar sola** acorta ascensores: montaje y puesta en marcha (A27) 2 semanas por Bs 110.000 y lleva el fin del cronograma de 77,4 a 75,4 semanas: de la semana 78 a la 76. No da para más: la ruta crítica pasa por ascensores: fabricación e importación (A26) y limpieza final y entrega (A30), que no se aceleran: acelerando todo lo posible, el fin se adelanta como mucho 2 semanas. **Renegociar sola** cuesta Bs 95.000 y adelanta la entrega del ascensor 6 semanas, pero la obra gana 3,5 semanas (semana 74): aparece otra ruta crítica, la de contrapisos y carpetas (A19), pisos y revestimientos cerámicos (A22) y pintura interior (A25). **La combinación** renegocia y, con el ascensor fuera de la ruta crítica, acelera contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas por Bs 113.108: el cronograma termina en la semana 72 (71,4), el punto de la curva de menor costo final esperado. Ahí deja de convenir: llevar el cronograma a la semana 71 costaría Bs 44.968 más (hay que acelerar pintura interior (A25) y ascensores: montaje y puesta en marcha (A27) a la vez) y bajaría los gastos generales y la multa esperados solo Bs 39.924.
 
@@ -235,6 +237,76 @@ Moviendo un supuesto a la vez y eligiendo por costo final esperado, «renegociar
 
 **El quiebre más cercano:** si acelerar costara 2,23 veces lo supuesto (+123 %), conviene renegociar el ascensor sin acelerar.
 
+## La decisión, simulada
+
+La obra del caso, igual hasta la semana 40 y con otra suerte después (otra lluvia, otro rendimiento en lo que no empezó), **300 futuros**, cada uno simulado con cada opción y la misma suerte para todas. Ahorro frente a no hacer nada, en Bs, y probabilidad de cumplir el contrato:
+
+| Opción | Costo de la decisión | Ahorro esperado: Monte Carlo | Ahorro simulado (IC 95 %) | A tiempo: Monte Carlo | A tiempo: simulado | Mediana de la semana de fin: MC / simulada |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No hacer nada | Bs 0 | Bs 0 | — | 0,0 % | 0,0 % | 79 / 78 |
+| Acelerar partidas críticas | Bs 110.000 | Bs 85.380 | Bs 86.000 (79.604 a 92.396) | 0,0 % | 0,0 % | 77 / 76 |
+| Renegociar el ascensor | Bs 95.000 | Bs 219.740 | Bs 169.333 (157.216 a 181.450) | 0,0 % | 0,0 % | 76 / 76 |
+| **Renegociar y acelerar** | Bs 208.108 | Bs 332.460 | Bs 305.559 (296.226 a 314.892) | 6,2 % | 22,0 % | 74 / 73 |
+
+**La recomendada también gana simulando:** «renegociar y acelerar» es la de menor costo esperado en la simulación y la más barata de las cuatro en el 96 % de los futuros; en las dos curvas de aceleración, el mejor punto simulado es el mismo que elige el Monte Carlo. En la fecha, el Monte Carlo es más pesimista que la obra simulada (sin decidir, mediana en la semana 79 contra la 78), así que la probabilidad de cumplir con la recomendada es 6 % en uno y 22 % en la otra. El ahorro es una diferencia entre opciones con la misma suerte y se mueve menos: Bs 332.460 contra Bs 305.559.
+
+## Frontera costo-plazo y riesgo por partida
+
+Las decisiones **eficientes** (ninguna otra termina antes, en promedio, por lo mismo o menos), de la más barata a la más cara. El costo por semana es lo que se paga de más por cada semana esperada que se gana desde la anterior:
+
+| Decisión | Costo de la decisión | Semana de fin esperada | A tiempo | Costo por semana ganada | Costo final esperado |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No hacer nada | Bs 0 | 79,09 | 0,0 % | — | Bs 25.312.151 |
+| Acelerar sin renegociar | Bs 24.482 | 78,63 | 0,0 % | Bs 52.809 | Bs 25.290.274 |
+| Acelerar sin renegociar | Bs 79.482 | 77,64 | 0,0 % | Bs 55.377 | Bs 25.245.954 |
+| Renegociar y acelerar | Bs 95.000 | 75,94 | 0,0 % | Bs 9.179 | Bs 25.092.411 |
+| Renegociar y acelerar | Bs 137.641 | 74,99 | 0,2 % | Bs 44.819 | Bs 25.039.912 |
+| Renegociar y acelerar | Bs 182.641 | 74,09 | 2,4 % | Bs 49.713 | Bs 24.994.404 |
+| Renegociar y acelerar | Bs 185.000 | 74,04 | 2,8 % | Bs 51.738 | Bs 24.992.203 |
+| **Renegociar y acelerar (recomendada)** | Bs 208.108 | 73,69 | 6,2 % | Bs 64.873 | Bs 24.979.691 |
+| Renegociar y acelerar | Bs 253.076 | 73,28 | 17,2 % | Bs 111.695 | Bs 24.984.735 |
+| Renegociar y acelerar | Bs 258.356 | 73,25 | 18,8 % | Bs 153.485 | Bs 24.986.647 |
+| Renegociar y acelerar | Bs 355.972 | 72,39 | 58,1 % | Bs 113.138 | Bs 25.006.311 |
+| Renegociar y acelerar | Bs 361.356 | 72,35 | 59,5 % | Bs 148.741 | Bs 25.008.927 |
+| Renegociar y acelerar | Bs 418.138 | 71,81 | 80,5 % | Bs 104.378 | Bs 25.026.801 |
+
+Hasta la recomendada, cada semana esperada cuesta como mucho Bs 64.873; la siguiente cuesta Bs 111.695, más que los Bs 100.000 que vale como máximo una semana de atraso (gastos generales y multa), y su costo esperado sube. Las dominadas son las de acelerar sin renegociar más allá del primer tramo: renegociar gana más semanas por menos.
+
+**Riesgo por partida.** El índice de criticidad dice en qué % de las corridas la partida está en la ruta crítica; el de sensibilidad (correlación de Spearman entre su duración y el fin de la obra), cuánto mueve la fecha. Una partida puede ser siempre crítica y mover poco (si casi no varía) o al revés. Las que más pesan:
+
+| Partida | Criticidad sin decidir | Criticidad con la recomendada | Sensibilidad sin decidir | Sensibilidad con la recomendada |
+| --- | ---: | ---: | ---: | ---: |
+| pisos y revestimientos cerámicos (A22) | 1 % | 63 % | 0,02 | 0,48 |
+| contrapisos y carpetas (A19) | 1 % | 63 % | 0,02 | 0,32 |
+| ascensores: montaje y puesta en marcha (A27) | 99 % | 36 % | 0,71 | 0,31 |
+| instalación eléctrica de los pisos 5 a 8 (A16) | 1 % | 60 % | −0,03 | 0,31 |
+| pintura interior (A25) | 1 % | 55 % | −0,01 | 0,23 |
+| ascensores: fabricación e importación (A26) | 99 % | 36 % | 0,62 | 0,21 |
+| mampostería de los pisos 5 a 8 (A12) | 1 % | 64 % | 0,01 | 0,17 |
+| limpieza final y entrega (A30) | 100 % | 100 % | 0,16 | 0,17 |
+| revoque interior de los pisos 5 a 8 (A18) | 1 % | 63 % | 0,00 | 0,12 |
+| estructura de los pisos 7 y 8 y losa de techo (A09) | 1 % | 64 % | 0,00 | 0,07 |
+
+## Pronóstico que aprende
+
+**En la semana 40** el pronóstico aprendió de 12 partidas empezadas que la obra rinde ×1,060 (lo que falta dura un 6,0 % más que lo planificado; desvío posterior del logaritmo 0,027). Con eso, **fin en la semana 78 (78,0)**, banda P10–P90 de la 76,0 a la 80,9; **costo directo final Bs 21.465.880** (P10–P90: Bs 21.197.244 a Bs 21.751.099). La obra simulada terminó en 77,2 y costó Bs 21.190.910: en este caso, a esta semana, earned schedule acierta mejor la fecha (0,2 semanas de error contra 0,8); la EAC por grupo, el costo (+1,3 % contra +2,5 % de la EAC 1). Una obra es un caso; lo que vale es la validación:
+
+**Fuera de muestra:** 200 obras de validación que no se usaron para elegir τ = 0,08, σ = 0,10 ni κ = 0,05 (se eligieron en 100 obras de entrenamiento, con otro flujo del generador). Error absoluto medio y, entre paréntesis, el sesgo:
+
+| Pronóstico | Semana 20 | Semana 30 | Semana 40 | Semana 50 | Semana 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earned schedule | 3,2 sem (2,2) | 2,5 sem (1,1) | 2,1 sem (0,8) | 1,8 sem (0,7) | 2,0 sem (1,1) |
+| Replanificación CPM | 4,3 sem (−4,1) | 3,5 sem (−3,4) | 2,4 sem (−2,1) | 1,4 sem (−1,2) | 0,7 sem (−0,5) |
+| CPM que aprende el rendimiento (aprende) | 2,1 sem (−0,5) | 1,9 sem (−0,7) | 1,4 sem (−0,1) | 1,1 sem (0,3) | 0,5 sem (0,3) |
+| EAC 1 = BAC / CPI | 3,8 % (+3,3 %) | 3,0 % (+2,2 %) | 1,9 % (+1,1 %) | 1,2 % (+0,7 %) | 0,7 % (+0,5 %) |
+| EAC por grupo de insumos (aprende) | 4,2 % (+3,9 %) | 3,3 % (+3,0 %) | 1,0 % (+0,3 %) | 0,6 % (+0,1 %) | 0,3 % (+0,1 %) |
+
+**Fecha.** En las semanas 30, 40 y 50, el error medio del que aprende es 1,45 semanas, contra 2,13 de earned schedule y 2,45 de la CPM, con un sesgo de −0,14 semanas (la CPM, −2,21): se equivoca menos que earned schedule en el 67 % de las obras y cortes. **Costo.** La EAC por grupo baja el error medio de 2,02 % a 1,61 % en esos cortes, pero en las semanas 20 y 30 es peor que la EAC 1: con poco avance en cada grupo, su CPI es más ruidoso que el de la obra entera.
+
+**¿La banda cubre lo que dice?** La banda P10–P90 debería contener el valor real en el 80 % de las obras. En las de validación, la de la fecha lo contiene en el 83 %, 76 %, 76 %, 72 %, 78 % (semanas 20, 30, 40, 50 y 60) y la del costo en el 71 %, 68 %, 70 %, 72 %, 78 %: cerca de lo prometido, algo por debajo. La del Monte Carlo PERT, entre su P10 y su P90, contiene la fecha real en el 60 % de las obras (semana 40).
+
+Las decisiones se siguen evaluando con la replanificación clásica y el Monte Carlo: sus rangos PERT ya tienen la cola del atraso, y escalar además lo que falta por el rendimiento aprendido lo cobraría dos veces. La comprobación por simulación (arriba) dice que esa cadena elige bien en este caso.
+
 ## Figuras
 
 ![Gantt: línea base, real y proyectado, con la ruta crítica](../docs/img/gantt.png)
@@ -250,4 +322,14 @@ Moviendo un supuesto a la vez y eligiendo por costo final esperado, «renegociar
 ![Validación: error de cada pronóstico contra la obra simulada hasta el final](../docs/img/validacion.png)
 
 ![Sensibilidad de la decisión recomendada](../docs/img/sensibilidad.png)
+
+![Frontera costo-plazo: cuánto cuesta cada semana esperada que se gana](../docs/img/frontera.png)
+
+![La decisión comprobada simulando la obra en otros futuros](../docs/img/verificacion.png)
+
+![De dónde sale el ahorro esperado de la decisión recomendada](../docs/img/cascada.png)
+
+![El pronóstico de fin que aprende del avance, con su banda, contra earned schedule y la CPM](../docs/img/abanico.png)
+
+![Riesgo por partida: índice de criticidad y de sensibilidad](../docs/img/riesgo_partidas.png)
 
