@@ -26,6 +26,21 @@ línea base.
 El tiempo es continuo dentro de cada semana (una partida puede empezar a mitad de semana),
 pero el avance y el costo se registran al final de cada semana: la semana *t* va de
 ``t − 1`` a ``t``.
+
+**Decisiones.** La obra simulada también se puede intervenir desde una semana de corte
+(:class:`Intervencion`), para comprobar una decisión contra el mismo mundo que mide los
+pronósticos:
+
+* **Acelerar** una partida le multiplica el ritmo desde el corte (una segunda cuadrilla, horas
+  extra). La mano de obra se paga por cuadrilla y por semana, así que el trabajo cuesta lo mismo
+  que sin acelerar; lo que se paga de más es la prima de ``red.py`` (``costo_acelerar``), que
+  cobra la decisión, no el simulador.
+* **Renegociar** un suministro adelanta su entrega unas semanas respecto de la fecha que tendría
+  (deja al menos una semana de lo que faltaba al corte).
+
+Con la misma suerte (:class:`Suerte`: la lluvia y lo propio de cada partida), dos decisiones se
+comparan obra por obra; y la suerte se puede volver a sortear solo de un corte en adelante
+(:func:`otro_futuro`), dejando el pasado como fue.
 """
 
 from __future__ import annotations
@@ -105,6 +120,30 @@ def eventos_al_azar(red: Red, s: SupuestosReplicas, rng: np.random.Generator) ->
 
 
 @dataclass(frozen=True)
+class Suerte:
+    """Lo que sale del azar en una obra: la lluvia de cada semana y lo propio de cada partida."""
+
+    lluvia: Vector  # (SEMANAS_MAX,) fracción de cada semana perdida por lluvia
+    ruido_duracion: Vector  # (n,) logaritmo del rendimiento propio de cada partida
+    ruido_costo: Vector  # (n,) logaritmo del sobrecosto propio de cada partida
+
+
+@dataclass(frozen=True)
+class Intervencion:
+    """Una decisión aplicada a la obra simulada desde el final de la semana ``corte``."""
+
+    corte: int
+    ritmo: dict[str, float] = field(default_factory=dict)  # partida → por cuánto se multiplica su ritmo (≥ 1)
+    adelanto: dict[str, float] = field(default_factory=dict)  # suministro → semanas que se adelanta su entrega
+
+    def __post_init__(self) -> None:
+        if any(r < 1.0 for r in self.ritmo.values()):
+            raise ValueError("acelerar multiplica el ritmo por 1 o más")
+        if any(a < 0.0 for a in self.adelanto.values()):
+            raise ValueError("una entrega no se adelanta semanas negativas")
+
+
+@dataclass(frozen=True)
 class Avance:
     """La historia simulada de una obra, semana a semana, hasta que termina la última partida."""
 
@@ -119,6 +158,7 @@ class Avance:
     eventos: Eventos
     entrega_suministro: Vector  # fecha de entrega que conoce la obra (NaN si la partida no es un suministro)
     aviso: float  # instante en que el fabricante avisó el atraso (inf si no hubo atraso)
+    suerte: Suerte  # el azar con que se simuló (para repetirla con otra decisión o con otro futuro)
 
     @property
     def semanas(self) -> int:
@@ -161,19 +201,49 @@ def lluvia_semanal(
     return np.where(sorteo < probabilidad, perdida, 0.0)
 
 
+def sortear(red: Red, s: SupuestosSimulacion, inicio: dt.date, rng: np.random.Generator) -> Suerte:
+    """La suerte de una obra. El orden de las extracciones está fijo: lluvia, rendimiento y costo."""
+    lluvia = lluvia_semanal(s, inicio, rng)
+    ruido_duracion = rng.normal(0.0, s.productividad_sigma, len(red))
+    ruido_costo = rng.normal(0.0, s.costo_sigma, len(red))
+    return Suerte(lluvia, ruido_duracion, ruido_costo)
+
+
+def otro_futuro(
+    avance: Avance, corte: int, s: SupuestosSimulacion, inicio: dt.date, rng: np.random.Generator
+) -> Suerte:
+    """La misma obra hasta el corte y otra suerte después.
+
+    Se vuelve a sortear la lluvia de las semanas que siguen al corte y lo propio de las partidas
+    que todavía no empezaron; lo ya pasado (y el rendimiento de lo que está en curso) queda igual.
+    """
+    nueva = sortear(avance.red, s, inicio, rng)
+    empezo = avance.inicio < corte - EPS
+    return Suerte(
+        np.concatenate([avance.suerte.lluvia[:corte], nueva.lluvia[corte:]]),
+        np.where(empezo, avance.suerte.ruido_duracion, nueva.ruido_duracion),
+        np.where(empezo, avance.suerte.ruido_costo, nueva.ruido_costo),
+    )
+
+
 def simular(
     red: Red,
     s: SupuestosSimulacion,
     eventos: Eventos,
     inicio: dt.date,
     rng: np.random.Generator,
+    intervencion: Intervencion | None = None,
+    suerte: Suerte | None = None,
 ) -> Avance:
-    """Simula la obra entera. El orden de las extracciones está fijo: lluvia, rendimiento y costo."""
+    """Simula la obra entera, con una decisión desde su corte si se pasa ``intervencion``.
+
+    Sin ``suerte`` se sortea con ``rng`` (:func:`sortear`); con ella, ``rng`` no se usa: es la
+    manera de repetir la misma obra con otra decisión o con otro futuro.
+    """
     n = len(red)
     acts = red.actividades
-    lluvia = lluvia_semanal(s, inicio, rng)
-    ruido_duracion = rng.normal(0.0, s.productividad_sigma, n)
-    ruido_costo = rng.normal(0.0, s.costo_sigma, n)
+    suerte = sortear(red, s, inicio, rng) if suerte is None else suerte
+    lluvia, ruido_duracion, ruido_costo = suerte.lluvia, suerte.ruido_duracion, suerte.ruido_costo
     if not eventos.con_ruido:
         lluvia = np.zeros_like(lluvia)
         ruido_duracion = np.zeros(n)
@@ -199,10 +269,19 @@ def simular(
     filas_progreso = [np.zeros(n)]
     filas_costo = [np.zeros(n)]
     costo = np.zeros(n)
+    desde_corte = math.inf if intervencion is None else float(intervencion.corte)
+    acelera = np.ones(n)
+    adelanto = np.zeros(n)
+    if intervencion is not None:
+        for id, factor in intervencion.ritmo.items():
+            acelera[red.indice[id]] = factor
+        for id, semanas in intervencion.adelanto.items():
+            adelanto[red.indice[id]] = semanas
 
     for t in range(1, SEMANAS_MAX + 1):
         t0 = t - 1.0
         perdida = float(lluvia[t - 1])
+        decidido = t0 >= desde_corte - EPS
         for j in red.orden:
             a = acts[j]
             if not math.isnan(fin_real[j]):
@@ -230,14 +309,21 @@ def simular(
                         )
             desde = max(float(inicio_real[j]), t0)
             # Ritmo: semanas de trabajo planificado por semana de calendario.
+            cuadrillas = float(acelera[j]) if decidido and not a.suministro else 1.0
             if a.suministro:
-                if t0 >= aviso - EPS and eventos.atraso_ascensor > 0:
-                    entrega[j] = float(inicio_real[j]) + a.duracion + eventos.atraso_ascensor
-                    ritmo = (d[j] - trabajo[j]) / max(entrega[j] - desde, EPS)
+                atrasado = t0 >= aviso - EPS and eventos.atraso_ascensor > 0
+                adelantado = decidido and adelanto[j] > 0
+                if atrasado or adelantado:
+                    fecha = float(inicio_real[j]) + a.duracion + (eventos.atraso_ascensor if atrasado else 0.0)
+                    if adelantado:  # deja al menos una semana de lo que faltaba al decidir
+                        piso = max(desde_corte, float(inicio_real[j]))
+                        fecha = max(fecha - float(adelanto[j]), piso + min(1.0, fecha - piso))
+                    entrega[j] = fecha
+                    ritmo = (d[j] - trabajo[j]) / max(fecha - desde, EPS)
                 else:
                     ritmo = 1.0
             else:
-                ritmo = (1.0 - a.lluvia * perdida) / factor_duracion[j]
+                ritmo = cuadrillas * (1.0 - a.lluvia * perdida) / factor_duracion[j]
             disponible = t - desde
             tope = d[j] - trabajo[j]
             fin_predecesoras = 0.0
@@ -262,9 +348,9 @@ def simular(
                 ar = red.aristas[e]
                 if ar.tipo == "CC" and math.isnan(cruce[e]) and trabajo[j] >= ar.desfase - EPS:
                     cruce[e] = min(desde + max(ar.desfase - antes, 0.0) / ritmo, float(t))
-            costo[j] += (
-                presupuesto[j] * factor_costo[j] * (a.materiales * hecho / d[j] + (1 - a.materiales) * en_obra / d[j])
-            )
+            # Los materiales se pagan por avance; la mano de obra, por cuadrilla y por semana en obra.
+            mano_de_obra = (1 - a.materiales) * en_obra * cuadrillas / d[j]
+            costo[j] += presupuesto[j] * factor_costo[j] * (a.materiales * hecho / d[j] + mano_de_obra)
         filas_progreso.append(np.minimum(trabajo / d, 1.0))
         filas_costo.append(costo.copy())
         if not np.isnan(fin_real).any():
@@ -285,4 +371,5 @@ def simular(
         eventos=eventos,
         entrega_suministro=entrega,
         aviso=aviso,
+        suerte=suerte,
     )
