@@ -9,6 +9,9 @@
    el Monte Carlo y se elige el de menor costo final esperado.
 7. El Monte Carlo de cada decisión elegida y de los puntos de las curvas de aceleración.
 8. La referencia sin valor ganado (las reglas de la obra) y la sensibilidad de la decisión.
+9. Lo nuevo: el pronóstico que aprende del avance (entrenado en otras obras y validado en las de
+   la validación), el riesgo de cada partida, la frontera costo-plazo y la comprobación de cada
+   decisión simulándola en otros futuros de la obra.
 """
 
 from __future__ import annotations
@@ -18,18 +21,23 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from obra.aprende import Ajuste, ajustar, pronosticar
+from obra.aprende import Pronostico as PronosticoAprende
 from obra.config import FLUJO_MONTECARLO, FLUJO_OBRA, Parametros
 from obra.cpm import Programa, calcular
 from obra.decisiones import Decisiones, Evaluar, Valor, decidir, valor_del_tiempo
 from obra.formato import semana_de
+from obra.frontera import PuntoFrontera, frontera
 from obra.linea_base import LineaBase, linea_base
-from obra.montecarlo import CurvaRiesgo, Riesgo, curva_riesgo, esperanza, extracciones, montecarlo
+from obra.montecarlo import CurvaRiesgo, Riesgo, curva_riesgo, esperanza, extracciones, montecarlo, sensibilidad
 from obra.red import Red, obra
 from obra.replan import Replan, proyeccion, replanificar
-from obra.sensibilidad import Sensibilidad, sensibilidad
+from obra.sensibilidad import Sensibilidad
+from obra.sensibilidad import sensibilidad as sensibilidad_decision
 from obra.simulacion import Avance, eventos_del_caso, simular
 from obra.validacion import ValidacionObra, ValidacionReplicas, validar_obra, validar_replicas
 from obra.valor_ganado import Indicadores, curva_ac, curva_ev, curva_pv, indicadores
+from obra.verificacion import Verificacion, verificar
 
 Vector = NDArray[np.float64]
 
@@ -56,6 +64,11 @@ class Resultado:
     curvas_riesgo: dict[str, CurvaRiesgo]
     linea_base: LineaBase
     sensibilidad: Sensibilidad
+    ajuste: Ajuste  # el pronóstico que aprende: hiperparámetros y errores de entrenamiento
+    aprende: tuple[PronosticoAprende, ...]  # el pronóstico que aprende en cada corte de la obra del caso
+    sensibilidad_partidas: dict[str, Vector]  # índice de Spearman de cada pendiente: "nada" y la recomendada
+    frontera: tuple[PuntoFrontera, ...]
+    verificacion: Verificacion
 
     @property
     def corte(self) -> int:
@@ -79,6 +92,11 @@ class Resultado:
         """En qué percentil del Monte Carlo (sin decisión) cae la fecha real simulada de la obra."""
         return float(np.mean(self.riesgo.por_plan["nada"].fin <= self.avance.fin_obra))
 
+    @property
+    def aprende_corte(self) -> PronosticoAprende:
+        """El pronóstico que aprende en la semana de corte del caso."""
+        return next(p for p in self.aprende if p.corte == self.corte)
+
 
 def ejecutar(params: Parametros) -> Resultado:
     red = obra()
@@ -94,7 +112,8 @@ def ejecutar(params: Parametros) -> Resultado:
     pv = curva_pv(red, base, ultima)
     ind = indicadores(red, base, avance, params.corte)
     validacion_obra = validar_obra(red, base, avance, params.validacion.cortes_obra)
-    validacion = validar_replicas(red, base, params)
+    ajuste = ajustar(red, params)
+    validacion = validar_replicas(red, base, params, ajuste)
     formula = validacion.formula_elegida
 
     replan = replanificar(red, avance, params.corte)
@@ -112,6 +131,10 @@ def ejecutar(params: Parametros) -> Resultado:
         curvas["combinar"] = curva_riesgo(
             replan, params.riesgo, x, "combinar", dec.curva_combinar, dec.eac + reneg.costo_renegociar, valor
         )
+    cortes_aprende = sorted({*(p.corte for p in validacion_obra.pronosticos), params.corte})
+    pronosticos = tuple(pronosticar(avance, c, ajuste.previo, ajuste.ruido, ajuste.contraccion) for c in cortes_aprende)
+    reco = dec.recomendada.id
+    sens = {p: sensibilidad(x, riesgo.por_plan[p].fin) for p in dict.fromkeys(("nada", reco))}
     return Resultado(
         params=params,
         red=red,
@@ -132,5 +155,10 @@ def ejecutar(params: Parametros) -> Resultado:
         riesgo=riesgo,
         curvas_riesgo=curvas,
         linea_base=linea_base(ind),
-        sensibilidad=sensibilidad(dec, params, evaluar),
+        sensibilidad=sensibilidad_decision(dec, params, evaluar),
+        ajuste=ajuste,
+        aprende=pronosticos,
+        sensibilidad_partidas=sens,
+        frontera=frontera(dec, curvas),
+        verificacion=verificar(replan, avance, dec, valor, params),
     )

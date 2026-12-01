@@ -17,6 +17,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from obra import galeria
 from obra.config import Parametros
 from obra.decisiones import Paso
 from obra.formato import sabado, semana_de
@@ -25,8 +26,9 @@ from obra.pipeline import Resultado
 from obra.red import NOMBRE_TIPO
 from obra.salidas import AVISO
 from obra.sensibilidad import FACTORES, NOMBRE_FACTOR, UNIDAD_FACTOR
-from obra.validacion import METODOS_COSTO, METODOS_FECHA, NOMBRE_METODO
+from obra.validacion import APRENDE_COSTO, APRENDE_FECHA, METODOS_COSTO, METODOS_FECHA, NOMBRE_METODO
 from obra.valor_ganado import FORMULA_CORTA, FORMULAS, NOMBRE_FORMULA, SUPUESTO_FORMULA
+from obra.verificacion import diferencia
 
 ARCHIVO = "obra.json"
 VERSION = 1
@@ -354,6 +356,165 @@ def sensibilidad(res: Resultado) -> dict[str, Any]:
     }
 
 
+def _histograma(fines: dict[str, Any]) -> dict[str, Any]:
+    """Cuántas obras terminan en cada semana, de la primera a la última que aparece en alguna serie."""
+    semanas_fin = {k: [semana_de(float(f)) for f in v] for k, v in fines.items()}
+    todas = [s for v in semanas_fin.values() for s in v]
+    eje = list(range(min(todas), max(todas) + 1))
+    return {"semanas": eje, "conteos": {k: [v.count(s) for s in eje] for k, v in semanas_fin.items()}}
+
+
+def verificacion(res: Resultado) -> dict[str, Any]:
+    """La decisión simulada: cada opción aplicada a la obra en otros futuros, contra el Monte Carlo."""
+    v, dec = res.verificacion, res.decisiones
+    nada_mc = dec.esperado(dec.plan("nada")).total
+    opciones = []
+    for plan in dec.planes:
+        if plan.id not in v.planes:
+            continue
+        s, c = v.planes[plan.id], res.riesgo.por_plan[plan.id]
+        a = v.ahorro(plan.id)
+        opciones.append(
+            {
+                "id": plan.id,
+                "costo_decision": round(plan.costo_extra),
+                "costo_esperado_simulado": round(s.esperado()),
+                "ahorro_simulado": round(a.media),
+                "ahorro_ic95": [round(a.intervalo[0]), round(a.intervalo[1])],
+                "ahorro_montecarlo": round(nada_mc - dec.esperado(plan).total),
+                "p_a_tiempo_simulado": _f(s.p_a_tiempo(res.contractual)),
+                "p_a_tiempo_montecarlo": _f(c.p_a_tiempo(res.contractual)),
+                "p50_simulado": _t(s.percentil(0.5)),
+                "p80_simulado": _t(s.percentil(0.8)),
+            }
+        )
+    return {
+        "futuros": v.futuros,
+        "recomendada": v.recomendada,
+        "mejor_simulada": v.mejor,
+        "gana": v.gana,
+        "frecuencia_mejor": _f(v.frecuencia_mejor()),
+        "opciones": opciones,
+        "histograma": _histograma({p: s.fin for p, s in v.planes.items()}),
+    }
+
+
+def frontera(res: Resultado) -> dict[str, Any]:
+    """Cada punto de las curvas de aceleración: costo, plazo y riesgo (Monte Carlo) y su ahorro simulado."""
+    v = res.verificacion
+    puntos = []
+    indices = {"acelerar": 0, "combinar": 0}
+    for p in res.frontera:
+        i = indices[p.curva]
+        indices[p.curva] += 1
+        sim = v.curvas[p.curva][i]
+        a = diferencia(v.planes["nada"].costo, sim.costo)
+        puntos.append(
+            {
+                "curva": p.curva,
+                "costo_decision": round(p.costo_decision),
+                "fin_cpm": _t(p.fin_cpm),
+                "semanas_esperadas": _t(p.semanas),
+                "p_a_tiempo": _f(p.p_a_tiempo),
+                "p50": _t(p.p50),
+                "costo_esperado": round(p.costo_esperado),
+                "eficiente": p.eficiente,
+                "costo_semana": None if p.costo_semana is None else round(p.costo_semana),
+                "recomendado": p.recomendado,
+                "ahorro_simulado": round(a.media),
+                "ahorro_simulado_error": round(a.error),
+            }
+        )
+    return {"valor_semana": round(res.valor.gastos_generales + res.valor.multa), "puntos": puntos}
+
+
+def cascada(res: Resultado) -> list[dict[str, Any]]:
+    """Del costo final esperado de no hacer nada al de la recomendada, paso a paso (Bs)."""
+    return [{"paso": paso, "valor": round(valor)} for paso, valor in galeria.cascada(res)]
+
+
+def riesgo_partidas(res: Resultado) -> list[dict[str, Any]]:
+    reco = res.decisiones.recomendada.id
+    crit_n, crit_r = res.riesgo.por_plan["nada"].criticidad, res.riesgo.por_plan[reco].criticidad
+    sens_n, sens_r = res.sensibilidad_partidas["nada"], res.sensibilidad_partidas[reco]
+    return [
+        {
+            "id": a.id,
+            "nombre": a.nombre,
+            "criticidad_nada": _f(crit_n[k]),
+            "criticidad_recomendada": _f(crit_r[k]),
+            "sensibilidad_nada": _f(sens_n[k]),
+            "sensibilidad_recomendada": _f(sens_r[k]),
+        }
+        for k, a in enumerate(res.replan.pendiente.actividades)
+    ]
+
+
+def aprende(res: Resultado) -> dict[str, Any]:
+    """El pronóstico que aprende: corte por corte en la obra del caso y su validación fuera de muestra."""
+    aj, vr, vo = res.ajuste, res.validacion, res.validacion_obra
+    clasicos = {p.corte: p for p in vo.pronosticos}
+    abanico = []
+    for p in res.aprende:
+        f_bajo, f_medio, f_alto = aj.banda_fecha(p.corte, p.fin)
+        c_bajo, c_medio, c_alto = aj.banda_costo(p.corte, p.costo)
+        clasico = clasicos.get(p.corte)
+        abanico.append(
+            {
+                "corte": p.corte,
+                "partidas": p.n,
+                "rendimiento": _f(p.rendimiento),
+                "fin": _t(p.fin),
+                "fin_bajo": _t(f_bajo),
+                "fin_medio": _t(f_medio),
+                "fin_alto": _t(f_alto),
+                "costo": round(p.costo),
+                "costo_bajo": round(c_bajo),
+                "costo_medio": round(c_medio),
+                "costo_alto": round(c_alto),
+                "es": None if clasico is None else _t(clasico.fecha["es"]),
+                "cpm": None if clasico is None else _t(clasico.fecha["cpm"]),
+                "eac": None if clasico is None else round(clasico.costo[res.formula]),
+            }
+        )
+    return {
+        "hiperparametros": {
+            "previo": aj.previo,
+            "ruido": aj.ruido,
+            "contraccion": aj.contraccion,
+            "obras_entrenamiento": aj.obras,
+        },
+        "banda": list(aj.banda),
+        "real": {"fin": _t(vo.fin_real), "costo": round(vo.costo_real)},
+        "abanico": abanico,
+        "validacion": {
+            "n": vr.n,
+            "cortes": list(vr.cortes),
+            "fecha": [
+                {
+                    "id": m,
+                    "nombre": NOMBRE_METODO[m],
+                    "error": [_t(vr.mae(m, (c,))) for c in vr.cortes],
+                    "sesgo": [_t(vr.sesgo_fecha(m, (c,))) for c in vr.cortes],
+                }
+                for m in ("es", "cpm", APRENDE_FECHA)
+            ],
+            "costo": [
+                {
+                    "id": m,
+                    "nombre": NOMBRE_METODO[m],
+                    "error": [_f(vr.mape(m, (c,))) for c in vr.cortes],
+                    "sesgo": [_f(vr.sesgo_costo(m, (c,))) for c in vr.cortes],
+                }
+                for m in (res.formula, APRENDE_COSTO)
+            ],
+            "cobertura_fecha": [_f(vr.cobertura_banda(aj, c)) for c in vr.cortes],
+            "cobertura_costo": [_f(vr.cobertura_banda(aj, c, costo=True)) for c in vr.cortes],
+            "cobertura_montecarlo": _f(vr.cobertura_entre(*aj.banda)),
+        },
+    }
+
+
 def supuestos(params: Parametros, res: Resultado) -> list[dict[str, Any]]:
     c, d, e = params.costo, params.decision, params.eventos
     acelerables = [a for a in res.red.actividades if a.acortable > 0]
@@ -536,6 +697,11 @@ def obra_json(res: Resultado) -> dict[str, Any]:
         "validacion": validacion(res),
         "sensibilidad": sensibilidad(res),
         "supuestos": supuestos(res.params, res),
+        "verificacion": verificacion(res),
+        "frontera": frontera(res),
+        "cascada": cascada(res),
+        "riesgo_partidas": riesgo_partidas(res),
+        "aprende": aprende(res),
     }
 
 

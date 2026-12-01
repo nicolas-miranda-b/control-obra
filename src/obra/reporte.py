@@ -20,10 +20,6 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
@@ -32,7 +28,12 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
+from obra import galeria
 from obra.decisiones import NOMBRE, Curva, Plan, Punto
+from obra.estilo import AQUA, AZUL, EJE, GRILLA, GRIS_BASE, NARANJA, SUPERFICIE, TINTA, TINTA_2, lista, nombre
+from obra.estilo import ejes_limpios as _ejes_limpios
+from obra.estilo import fila as _fila
+from obra.estilo import pie as _pie
 from obra.formato import (
     bs,
     bs_en,
@@ -57,12 +58,6 @@ from obra.sensibilidad import FACTORES, NOMBRE_FACTOR, Escenario, Quiebre, extre
 from obra.validacion import METODOS_COSTO, METODOS_FECHA, NOMBRE_METODO
 from obra.valor_ganado import FORMULA_CORTA, FORMULAS, NOMBRE_FORMULA, SUPUESTO_FORMULA
 
-# Paleta (ver docs/metodo.md): azul, naranja y aqua, en ese orden, validados para daltonismo
-# (ΔE mínimo de 10,8 entre los pares con daltonismo; lo calcula tests/test_paleta.py). El naranja y el
-# aqua no llegan a 3:1 sobre blanco: cada serie lleva además su marcador y su rótulo directo.
-AZUL, NARANJA, AQUA = "#257de0", "#f47230", "#00b894"
-TINTA, TINTA_2, GRILLA, EJE, SUPERFICIE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
-GRIS_BASE = "#b8b8b8"
 MARCA_INICIO, MARCA_FIN = "<!-- cifras:inicio -->", "<!-- cifras:fin -->"
 FIGURAS = (
     "gantt.png",
@@ -72,45 +67,28 @@ FIGURAS = (
     "criticidad.png",
     "validacion.png",
     "sensibilidad.png",
+    *galeria.FIGURAS,
 )
 # Bloques del README: el principal (la recomendación) y uno por sección con cifras.
-BLOQUES = ("", "ingles", "datos", "estado", "decisiones", "riesgo", "linea-base", "validacion", "sensibilidad")
-COLOR_PLAN = {"nada": AZUL, "acelerar": AQUA, "renegociar": TINTA_2, "combinar": NARANJA}
-
-plt.rcParams.update(
-    {
-        "font.family": "sans-serif",
-        "font.size": 9,
-        "axes.edgecolor": EJE,
-        "axes.labelcolor": TINTA_2,
-        "axes.titlecolor": TINTA,
-        "xtick.color": TINTA_2,
-        "ytick.color": TINTA_2,
-        "figure.facecolor": SUPERFICIE,
-        "axes.facecolor": SUPERFICIE,
-        "savefig.facecolor": SUPERFICIE,
-    }
+BLOQUES = (
+    "",
+    "ingles",
+    "datos",
+    "estado",
+    "decisiones",
+    "riesgo",
+    "linea-base",
+    "validacion",
+    "sensibilidad",
+    "verificacion",
+    "frontera",
+    "aprende",
 )
-
+COLOR_PLAN = {"nada": AZUL, "acelerar": AQUA, "renegociar": TINTA_2, "combinar": NARANJA}
 
 # --------------------------------------------------------------------------- #
 # Ayudas de texto
 # --------------------------------------------------------------------------- #
-
-
-def nombre(res: Resultado, id: str) -> str:
-    """El nombre de una partida en minúscula, para una frase: "contrapisos y carpetas (A19)"."""
-    texto = res.red[id].nombre
-    return f"{texto[0].lower()}{texto[1:]} ({id})"
-
-
-def lista(items: list[str]) -> str:
-    """["a", "b", "c"] -> "a, b y c"."""
-    if not items:
-        return ""
-    if len(items) == 1:
-        return items[0]
-    return ", ".join(items[:-1]) + " y " + items[-1]
 
 
 def dia_semana(res: Resultado, semana: int) -> str:
@@ -119,20 +97,6 @@ def dia_semana(res: Resultado, semana: int) -> str:
 
 def _sem(n: int) -> str:
     return f"semana {n}"
-
-
-def _fila(*celdas: str) -> str:
-    return "| " + " | ".join(celdas) + " |"
-
-
-def _ejes_limpios(eje: Axes, lados: tuple[str, ...] = ("top", "right")) -> None:
-    for lado in lados:
-        eje.spines[lado].set_visible(False)
-
-
-def _pie(figura: Figure, *lineas: str, x: float = 0.03) -> None:
-    for i, linea in enumerate(lineas):
-        figura.text(x, 0.025 + 0.028 * (len(lineas) - 1 - i), linea, fontsize=7, color=TINTA_2)
 
 
 def _guardar(figura: Figure, ruta: Path) -> None:
@@ -760,6 +724,7 @@ def escribir_figuras(res: Resultado, directorio: Path) -> list[Path]:
     figura_criticidad(res, rutas[4])
     figura_validacion(res, rutas[5])
     figura_sensibilidad(res, rutas[6])
+    galeria.escribir(res, directorio)
     return rutas
 
 
@@ -1049,6 +1014,9 @@ def bloque_recomendacion(res: Resultado) -> str:
         )
     else:
         lineas.append(titular)
+    verificada = galeria.frase_verificacion(res)
+    if verificada:
+        lineas += ["", verificada]
     lineas += [
         "",
         f"**Cómo va (semana {res.corte}, {dia_semana(res, res.corte)}).** Va {semanas(ind.atraso_es)} atrasada "
@@ -1063,7 +1031,9 @@ def bloque_recomendacion(res: Resultado) -> str:
         f"según earned schedule, {semanas(semana_de(ind.ieac_t) - res.contractual)} después de la fecha contractual "
         f"(semana {res.contractual}); la replanificación CPM, que ya sabe del atraso del ascensor, da la semana "
         f"{semana_de(res.replan.fin)}. La ruta crítica de lo que falta es "
-        f"{lista([nombre(res, i) for i in res.replan.programa.criticas])}.",
+        f"{lista([nombre(res, i) for i in res.replan.programa.criticas])}. El pronóstico que aprende del avance "
+        f"(validado fuera de muestra, ver «Pronóstico que aprende») da la semana {semana_de(res.aprende_corte.fin)} y "
+        f"{millones(res.aprende_corte.costo)}.",
         "",
         f"**Por qué.** {por_que(res)}",
         "",
@@ -1631,6 +1601,21 @@ def bloque_ingles(res: Resultado) -> str:
         + f" chance of meeting it is {c.p_a_tiempo(res.contractual) * 100:.0f} %, with a median finish in week "
         f"{semana_de(c.percentil(0.5))}"
         + ("; what it cuts is the expected penalty." if c.p_a_tiempo(res.contractual) < 0.5 else ".")
+        + _ingles_verificacion(res)
+    )
+
+
+def _ingles_verificacion(res: Resultado) -> str:
+    v = res.verificacion
+    reco = res.decisiones.recomendada.id
+    if reco == "nada":
+        return ""
+    a = v.ahorro(reco)
+    veredicto = "it is also the cheapest option" if v.gana else f"it is beaten by {NOMBRE[v.mejor].lower()}"
+    return (
+        f" Applied to the simulated project itself in {v.futuros} alternative futures from week {res.corte}, "
+        f"{veredicto} (saving {bs_en(a.media)} on average, 95 % CI {bs_en(a.intervalo[0])} to "
+        f"{bs_en(a.intervalo[1])}; cheapest of the four in {v.frecuencia_mejor() * 100:.0f} % of the futures)."
     )
 
 
@@ -1646,6 +1631,9 @@ def bloques(res: Resultado) -> dict[str, str]:
         "linea-base": bloque_linea_base(res),
         "validacion": bloque_validacion(res),
         "sensibilidad": bloque_sensibilidad(res),
+        "verificacion": galeria.bloque_verificacion(res),
+        "frontera": galeria.bloque_frontera(res),
+        "aprende": galeria.bloque_aprende(res),
     }
     return {nombre: contenido[nombre] for nombre in BLOQUES}
 
@@ -1665,6 +1653,7 @@ TITULOS_FIGURAS = {
     "criticidad.png": "Índice de criticidad de lo que falta",
     "validacion.png": "Validación: error de cada pronóstico contra la obra simulada hasta el final",
     "sensibilidad.png": "Sensibilidad de la decisión recomendada",
+    **galeria.TITULOS,
 }
 
 
@@ -1708,6 +1697,18 @@ def reporte_md(res: Resultado, figuras: list[Path], raiz_figuras: str) -> str:
         "## Sensibilidad",
         "",
         contenido["sensibilidad"],
+        "",
+        "## La decisión, simulada",
+        "",
+        contenido["verificacion"],
+        "",
+        "## Frontera costo-plazo y riesgo por partida",
+        "",
+        contenido["frontera"],
+        "",
+        "## Pronóstico que aprende",
+        "",
+        contenido["aprende"],
         "",
         "## Figuras",
         "",
