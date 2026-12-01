@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from obra import aprende
 from obra.config import FLUJO_REPLICAS, Parametros
 from obra.cpm import Programa
 from obra.linea_base import costo_sin_valor_ganado, fecha_regla
@@ -39,7 +40,13 @@ NOMBRE_METODO = {
     "es": "Earned schedule: PD / SPI(t)",
     "cpm": "Replanificación CPM desde el corte",
     "lineal": "Proyección lineal del avance físico (la regla de la obra)",
+    "grupos": "EAC por grupo de insumos (aprende)",
+    "aprende": "CPM con el rendimiento aprendido (aprende)",
 }
+# Los pronósticos que aprenden del avance (``aprende.py``): se validan aparte, sin entrar en la
+# elección de la fórmula ni de la fecha recomendadas (que siguen siendo las clásicas).
+APRENDE_COSTO = "grupos"
+APRENDE_FECHA = "aprende"
 
 Matriz = NDArray[np.float64]
 
@@ -152,12 +159,29 @@ class ValidacionReplicas:
         """Fracción de las obras cuya fecha real queda por debajo del percentil ``q`` del Monte Carlo."""
         return float(np.mean(self.percentil_real <= q))
 
+    def cobertura_entre(self, bajo: float, alto: float) -> float:
+        """Fracción de las obras cuya fecha real cae entre los percentiles ``bajo`` y ``alto`` del Monte Carlo."""
+        return float(np.mean((self.percentil_real > bajo) & (self.percentil_real <= alto)))
 
-def validar_replicas(red: Red, base: Programa, params: Parametros) -> ValidacionReplicas:
+    def cobertura_banda(self, ajuste: aprende.Ajuste, corte: int, costo: bool = False) -> float:
+        """Fracción de las obras cuyo valor real cae dentro de la banda del pronóstico que aprende."""
+        errores = self.error_costo[APRENDE_COSTO] if costo else self.error_fecha[APRENDE_FECHA]
+        e = errores[:, self.cortes.index(corte)]
+        e = e[~np.isnan(e)]
+        bajo, _, alto = ajuste.cuantiles(corte, costo)
+        return float(np.mean((e >= bajo) & (e <= alto)))
+
+
+def validar_replicas(
+    red: Red, base: Programa, params: Parametros, ajuste: aprende.Ajuste | None = None
+) -> ValidacionReplicas:
+    """Los errores de cada pronóstico en las obras de la validación (con ``ajuste``, también los que aprenden)."""
     v, s = params.validacion, params.validacion.replicas
     cortes = v.cortes_replicas
-    error_costo = {m: np.full((s.n, len(cortes)), np.nan) for m in METODOS_COSTO}
-    error_fecha = {m: np.full((s.n, len(cortes)), np.nan) for m in METODOS_FECHA}
+    costos = (*METODOS_COSTO, APRENDE_COSTO) if ajuste else METODOS_COSTO
+    fechas = (*METODOS_FECHA, APRENDE_FECHA) if ajuste else METODOS_FECHA
+    error_costo = {m: np.full((s.n, len(cortes)), np.nan) for m in costos}
+    error_fecha = {m: np.full((s.n, len(cortes)), np.nan) for m in fechas}
     costo_real, fin_real, percentil = np.zeros(s.n), np.zeros(s.n), np.full(s.n, np.nan)
     riesgo = params.riesgo
     for r in range(s.n):
@@ -173,6 +197,10 @@ def validar_replicas(red: Red, base: Programa, params: Parametros) -> Validacion
                 error_costo[m][r, c_idx] = p.costo[m] / avance.costo_final - 1
             for m in METODOS_FECHA:
                 error_fecha[m][r, c_idx] = p.fecha[m] - avance.fin_obra
+            if ajuste is not None:
+                a = aprende.pronosticar(avance, corte, ajuste.previo, ajuste.ruido, ajuste.contraccion)
+                error_costo[APRENDE_COSTO][r, c_idx] = a.costo / avance.costo_final - 1
+                error_fecha[APRENDE_FECHA][r, c_idx] = a.fin - avance.fin_obra
         if params.corte < avance.fin_obra - 1:
             replan = replanificar(red, avance, params.corte)
             x = extracciones(replan, riesgo, v.corridas_montecarlo, rng)
