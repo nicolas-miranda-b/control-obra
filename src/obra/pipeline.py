@@ -12,6 +12,8 @@
 9. Lo nuevo: el pronóstico que aprende del avance (entrenado en otras obras y validado en las de
    la validación), el riesgo de cada partida, la frontera costo-plazo y la comprobación de cada
    decisión simulándola en otros futuros de la obra.
+10. El contraste: de dónde sale la diferencia entre el ahorro que promete el Monte Carlo y el
+    simulado, y la decisión que saldría escalando lo pendiente por el rendimiento aprendido.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from numpy.typing import NDArray
 
 from obra.aprende import Ajuste, ajustar, pronosticar
 from obra.aprende import Pronostico as PronosticoAprende
+from obra.brecha import Brecha, Escalada, brecha, escalada
 from obra.config import FLUJO_MONTECARLO, FLUJO_OBRA, Parametros
 from obra.cpm import Programa, calcular
 from obra.decisiones import Decisiones, Evaluar, Valor, decidir, valor_del_tiempo
@@ -69,6 +72,8 @@ class Resultado:
     sensibilidad_partidas: dict[str, Vector]  # índice de Spearman de cada pendiente: "nada" y la recomendada
     frontera: tuple[PuntoFrontera, ...]
     verificacion: Verificacion
+    brecha: Brecha  # el ahorro del Monte Carlo contra el simulado, y de dónde sale la diferencia
+    escalada: Escalada  # la decisión que saldría con lo no empezado escalado por el rendimiento aprendido
 
     @property
     def corte(self) -> int:
@@ -135,6 +140,8 @@ def ejecutar(params: Parametros) -> Resultado:
     pronosticos = tuple(pronosticar(avance, c, ajuste.previo, ajuste.ruido, ajuste.contraccion) for c in cortes_aprende)
     reco = dec.recomendada.id
     sens = {p: sensibilidad(x, riesgo.por_plan[p].fin) for p in dict.fromkeys(("nada", reco))}
+    verificacion = verificar(replan, avance, dec, valor, params)
+    rendimiento = next(p for p in pronosticos if p.corte == params.corte).rendimiento
     return Resultado(
         params=params,
         red=red,
@@ -160,5 +167,7 @@ def ejecutar(params: Parametros) -> Resultado:
         aprende=pronosticos,
         sensibilidad_partidas=sens,
         frontera=frontera(dec, curvas),
-        verificacion=verificar(replan, avance, dec, valor, params),
+        verificacion=verificacion,
+        brecha=brecha(replan, dec, verificacion, params.riesgo, x, rendimiento),
+        escalada=escalada(replan, avance, dec, verificacion, params, x, rendimiento),
     )

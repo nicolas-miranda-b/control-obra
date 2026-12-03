@@ -528,6 +528,33 @@ def resumen(res: Resultado) -> dict[str, Any]:
             "frecuencia_mejor": r4(res.verificacion.frecuencia_mejor()),
             "ahorro_simulado_bs": round(res.verificacion.ahorro(reco.id).media),
         },
+        "brecha": {
+            "ahorro_montecarlo_bs": round(res.brecha.montecarlo),
+            "ahorro_simulado_bs": round(res.brecha.simulado.media),
+            "ahorro_simulado_ic95_bs": [round(x) for x in res.brecha.simulado.intervalo],
+            "exceso_montecarlo": r4(res.brecha.exceso),
+            "montecarlo_en_ic": res.brecha.dentro,
+            "semanas_montecarlo": r4(res.brecha.semanas_montecarlo),
+            "semanas_simuladas": r4(res.brecha.semanas_simuladas),
+            "costo_directo_bs": round(res.brecha.directo),
+            "fin_medio_montecarlo": {p: r4(x) for p, x in res.brecha.fin_montecarlo.items()},
+            "fin_medio_simulado": {p: r4(x) for p, x in res.brecha.fin_simulado.items()},
+            "suministro_confirmado": res.brecha.suministro,
+            "cola_suministro_sem": r4(res.brecha.cola),
+            "ahorro_sin_cola_bs": {p: round(x) for p, x in res.brecha.sin_cola.items()},
+            "ahorro_escalado_bs": {p: round(x) for p, x in res.brecha.escalado.items()},
+        },
+        "escalada": {
+            "factor": r4(res.escalada.factor),
+            "recomendada": res.escalada.decisiones.recomendada.id,
+            "misma_opcion": res.escalada.misma_opcion,
+            "costo_decision_bs": round(res.escalada.decisiones.recomendada.costo_extra),
+            "ahorro_simulado_bs": round(res.escalada.ahorro.media),
+            "ahorro_simulado_ic95_bs": [round(x) for x in res.escalada.ahorro.intervalo],
+            "diferencia_con_recomendada_bs": round(res.escalada.ventaja.media),
+            "diferencia_ic95_bs": [round(x) for x in res.escalada.ventaja.intervalo],
+            "p_a_tiempo_simulado": r4(res.escalada.simulada.p_a_tiempo(res.contractual)),
+        },
     }
 
 

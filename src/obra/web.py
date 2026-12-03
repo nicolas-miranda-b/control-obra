@@ -28,7 +28,7 @@ from obra.salidas import AVISO
 from obra.sensibilidad import FACTORES, NOMBRE_FACTOR, UNIDAD_FACTOR
 from obra.validacion import APRENDE_COSTO, APRENDE_FECHA, METODOS_COSTO, METODOS_FECHA, NOMBRE_METODO
 from obra.valor_ganado import FORMULA_CORTA, FORMULAS, NOMBRE_FORMULA, SUPUESTO_FORMULA
-from obra.verificacion import diferencia
+from obra.verificacion import Diferencia, diferencia
 
 ARCHIVO = "obra.json"
 VERSION = 1
@@ -428,6 +428,97 @@ def frontera(res: Resultado) -> dict[str, Any]:
     return {"valor_semana": round(res.valor.gastos_generales + res.valor.multa), "puntos": puntos}
 
 
+def _ic95(d: Diferencia) -> list[int]:
+    return [round(d.intervalo[0]), round(d.intervalo[1])]
+
+
+def titular(res: Resultado) -> dict[str, Any]:
+    """Las cifras de apertura: la decisión, lo que ahorra simulada (con su IC) y lo que prometía el Monte Carlo."""
+    dec, ind, v, b = res.decisiones, res.indicadores, res.verificacion, res.brecha
+    reco, nada = dec.recomendada, dec.plan("nada")
+    hasta, siguiente = galeria.tramos_frontera(res)
+    cercanos = res.sensibilidad.en_rango()
+    q = cercanos[0] if cercanos else None
+    return {
+        "decision": reco.id,
+        "costo_decision": round(reco.costo_extra),
+        "ahorro_simulado": round(b.simulado.media),
+        "ahorro_ic95": _ic95(b.simulado),
+        "ahorro_montecarlo": round(b.montecarlo),
+        "exceso_montecarlo": _f(b.exceso),
+        "montecarlo_en_ic": b.dentro,
+        "frecuencia_mejor": _f(v.frecuencia_mejor()),
+        "p_a_tiempo_montecarlo": _f(res.riesgo.por_plan[reco.id].p_a_tiempo(res.contractual)),
+        "p_a_tiempo_simulado": _f(v.planes[reco.id].p_a_tiempo(res.contractual)),
+        "atraso": _t(ind.atraso_es),
+        "spi": _f(ind.spi),
+        "cpi": _f(ind.cpi),
+        "semana_fin_sin_decidir": nada.semana_fin,
+        "semana_fin": reco.semana_fin,
+        "semana_siguiente": {
+            "costo_hasta": None if hasta is None else round(hasta),
+            "costo": None if siguiente is None else round(siguiente),
+            "valor": round(res.valor.gastos_generales + res.valor.multa),
+        },
+        "quiebre": None
+        if q is None
+        else {
+            "factor": q.factor,
+            "nombre": NOMBRE_FACTOR[q.factor],
+            "lado": q.lado,
+            "rival": q.rival,
+            "mult": None if q.multiplicador is None else _f(q.multiplicador),
+            "valor": None if q.valor is None else round(q.valor, 2),
+        },
+    }
+
+
+def brecha(res: Resultado) -> dict[str, Any]:
+    """De dónde sale la diferencia entre el ahorro del Monte Carlo y el simulado (de la recomendada)."""
+    b = res.brecha
+    return {
+        "semanas_montecarlo": _t(b.semanas_montecarlo),
+        "semanas_simuladas": _t(b.semanas_simuladas),
+        "costo_directo": round(b.directo),
+        "fin_medio": [
+            {"id": id, "montecarlo": _t(b.fin_montecarlo[id]), "simulado": _t(b.fin_simulado[id])}
+            for id in b.fin_montecarlo
+        ],
+        "suministro": b.suministro,
+        "cola_suministro": _t(b.cola),
+        "ahorro_sin_cola": round(b.sin_cola[b.plan]),
+        "ahorro_escalado": round(b.escalado[b.plan]),
+    }
+
+
+def escalado(res: Resultado) -> dict[str, Any]:
+    """La decisión que saldría con lo no empezado escalado por el rendimiento aprendido, y su ahorro simulado."""
+    e = res.escalada
+    nueva = e.decisiones.recomendada
+    return {
+        "factor": _f(e.factor),
+        "recomendada": nueva.id,
+        "misma_opcion": e.misma_opcion,
+        "costo_decision": round(nueva.costo_extra),
+        "cambios": [
+            {
+                "id": ch.id,
+                "nombre": res.red[ch.id].nombre,
+                "como": ch.como,
+                "antes": _t(ch.antes),
+                "despues": _t(ch.despues),
+                "costo": round(ch.costo),
+            }
+            for ch in nueva.cambios
+        ],
+        "ahorro_simulado": round(e.ahorro.media),
+        "ahorro_ic95": _ic95(e.ahorro),
+        "diferencia": round(e.ventaja.media),
+        "diferencia_ic95": _ic95(e.ventaja),
+        "p_a_tiempo_simulado": _f(e.simulada.p_a_tiempo(res.contractual)),
+    }
+
+
 def cascada(res: Resultado) -> list[dict[str, Any]]:
     """Del costo final esperado de no hacer nada al de la recomendada, paso a paso (Bs)."""
     return [{"paso": paso, "valor": round(valor)} for paso, valor in galeria.cascada(res)]
@@ -702,6 +793,9 @@ def obra_json(res: Resultado) -> dict[str, Any]:
         "cascada": cascada(res),
         "riesgo_partidas": riesgo_partidas(res),
         "aprende": aprende(res),
+        "titular": titular(res),
+        "brecha": brecha(res),
+        "escalado": escalado(res),
     }
 
 

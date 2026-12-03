@@ -1,4 +1,4 @@
-"""Figuras y bloques del README de los métodos nuevos.
+"""Figuras y bloques del README de los métodos nuevos, y el contraste entre el Monte Carlo y la simulación.
 
 * ``frontera.png``: la frontera costo-plazo, con lo que cuesta cada semana esperada que se gana;
 * ``verificacion.png``: el ahorro de cada punto de las curvas de aceleración, según el Monte Carlo
@@ -19,7 +19,8 @@ import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
-from obra.decisiones import NOMBRE
+from obra.brecha import Brecha
+from obra.decisiones import NOMBRE, Plan
 from obra.estilo import (
     AQUA,
     AZUL,
@@ -36,7 +37,7 @@ from obra.estilo import (
     nombre,
     titulos,
 )
-from obra.formato import bs, decimal, miles, pct, semana_de
+from obra.formato import bs, decimal, miles, pct, semana_de, semanas
 from obra.frontera import PuntoFrontera
 from obra.pipeline import Resultado
 from obra.validacion import APRENDE_COSTO, APRENDE_FECHA
@@ -97,6 +98,17 @@ def ahorro_simulado(res: Resultado, curva: str, i: int) -> Diferencia:
 def ahorro_montecarlo(res: Resultado, curva: str, i: int) -> float:
     nada = res.curvas_riesgo["acelerar"].puntos[0].costo_esperado
     return nada - res.curvas_riesgo[curva].puntos[i].costo_esperado
+
+
+def contra_simulado(b: Brecha) -> str:
+    """ "un 9 % más, fuera de ese intervalo": el ahorro del Monte Carlo frente al simulado y su intervalo."""
+    lado = "más" if b.exceso >= 0 else "menos"
+    return f"un {pct(abs(b.exceso), 0)} {lado}, {'dentro' if b.dentro else 'fuera'} de ese intervalo"
+
+
+def acelera(res: Resultado, plan: Plan) -> str:
+    """ "contrapisos y carpetas (A19) 1,9 semanas": lo que acelera un plan."""
+    return lista([f"{nombre(res, c.id)} {semanas(c.antes - c.despues)}" for c in plan.cambios if c.como == "acelerar"])
 
 
 def cascada(res: Resultado) -> list[tuple[str, float]]:
@@ -321,23 +333,26 @@ def figura_verificacion(res: Resultado, ruta: Path) -> None:
         ejes_limpios(eje)
     ejes[0][0].set_ylabel("Ahorro esperado frente a no hacer nada\n(miles de Bs)")
     ejes[0][0].yaxis.set_major_formatter(FuncFormatter(lambda val, _: miles(val)))
+    b = res.brecha
     ahorro = v.ahorro(reco)
     bajo, alto = ahorro.intervalo
-    mc_reco = (
-        res.decisiones.esperado(res.decisiones.plan("nada")).total
-        - res.decisiones.esperado(res.decisiones.recomendada).total
+    promesa = (
+        "el Monte Carlo coincide"
+        if b.dentro
+        else f"el Monte Carlo prometía un {pct(abs(b.exceso), 0)} {'más' if b.exceso >= 0 else 'menos'}"
     )
     titulo = (
-        f"Simulada en {miles(v.futuros)} futuros de la obra, «{NOMBRE[reco].lower()}» también es la que más ahorra"
+        f"«{NOMBRE[reco]}» también gana simulada; {promesa}"
         if v.gana
         else f"Simulada en {miles(v.futuros)} futuros, gana «{NOMBRE[v.mejor].lower()}», no la recomendada"
     )
     titulos(
         figura,
         titulo,
-        f"Ahorro esperado de la recomendada: {bs(mc_reco)} según el Monte Carlo y {bs(ahorro.media)} simulando "
-        f"(IC 95 %: {bs(bajo)} a {bs(alto)}); es la más barata en el {pct(v.frecuencia_mejor(), 0)} de los futuros. "
-        "Estrella: el mejor punto simulado.",
+        f"Ahorro de la recomendada frente a no hacer nada: {bs(ahorro.media)} aplicándola a la obra simulada en "
+        f"{miles(v.futuros)} futuros (IC 95 %: {bs(bajo)} a {bs(alto)}) y {bs(b.montecarlo)} según el Monte Carlo con "
+        f"que se eligió; es la más barata en el {pct(v.frecuencia_mejor(), 0)} de los futuros. Estrella: el mejor "
+        "punto simulado.",
     )
     handles, labels = ejes[0][0].get_legend_handles_labels()
     figura.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.025, 0.83), ncol=2, frameon=False, fontsize=8)
@@ -573,27 +588,6 @@ def escribir(res: Resultado, directorio: Path) -> list[Path]:
 # --------------------------------------------------------------------------- #
 
 
-def frase_verificacion(res: Resultado) -> str:
-    """Una frase para la recomendación: qué dice la simulación de la decisión."""
-    v = res.verificacion
-    reco = res.decisiones.recomendada.id
-    if reco == "nada":
-        return ""
-    a = v.ahorro(reco)
-    bajo, alto = a.intervalo
-    if v.gana:
-        return (
-            f"**Comprobada simulándola:** aplicada a la obra simulada en {miles(v.futuros)} futuros desde la semana "
-            f"{res.corte}, ahorra {bs(a.media)} en promedio (IC 95 %: {bs(bajo)} a {bs(alto)}), es la más barata de "
-            f"las cuatro en el {pct(v.frecuencia_mejor(), 0)} de los futuros y termina a tiempo en el "
-            f"{pct(v.planes[reco].p_a_tiempo(res.contractual), 0)} (ver «La decisión, simulada»)."
-        )
-    return (
-        f"**Ojo:** simulada en {miles(v.futuros)} futuros, la opción más barata es «{NOMBRE[v.mejor].lower()}», no la "
-        "recomendada (ver «La decisión, simulada»)."
-    )
-
-
 def bloque_verificacion(res: Resultado) -> str:
     v, dec = res.verificacion, res.decisiones
     nada_mc = dec.esperado(dec.plan("nada")).total
@@ -655,26 +649,115 @@ def bloque_verificacion(res: Resultado) -> str:
         + optimos
         + ". "
         + _frase_pesimismo(res),
+        *parrafos_brecha(res),
     ]
     return "\n".join(filas)
 
 
 def _frase_pesimismo(res: Resultado) -> str:
-    """Si el Monte Carlo es más pesimista u optimista que la obra simulada, y qué cambia eso."""
+    """Si el Monte Carlo es más pesimista u optimista que la obra simulada en la fecha, y qué cambia eso."""
     v, dec = res.verificacion, res.decisiones
     reco = dec.recomendada.id
     mc, sim = res.riesgo.por_plan["nada"].percentil(0.5), v.planes["nada"].percentil(0.5)
     if abs(mc - sim) < 0.5:
         return "El Monte Carlo y la obra simulada coinciden en la fecha mediana."
-    nada_mc = dec.esperado(dec.plan("nada")).total
     return (
         f"En la fecha, el Monte Carlo es {'más pesimista' if mc > sim else 'más optimista'} que la obra simulada "
         f"(sin decidir, mediana en la semana {semana_de(mc)} contra la {semana_de(sim)}), así que la probabilidad de "
         f"cumplir con la recomendada es {pct(res.riesgo.por_plan[reco].p_a_tiempo(res.contractual), 0)} en uno y "
-        f"{pct(v.planes[reco].p_a_tiempo(res.contractual), 0)} en la otra. El ahorro es una diferencia entre opciones "
-        f"con la misma suerte y se mueve menos: {bs(nada_mc - dec.esperado(dec.recomendada).total)} contra "
-        f"{bs(v.ahorro(reco).media)}."
+        f"{pct(v.planes[reco].p_a_tiempo(res.contractual), 0)} en la otra."
     )
+
+
+def _despues(semanas_de_mas: float) -> str:
+    """ "0,87 semanas después" (o "antes"): cuánto más tarde termina el Monte Carlo que la simulación."""
+    return f"{decimal(abs(semanas_de_mas), 2)} semanas {'después' if semanas_de_mas >= 0 else 'antes'}"
+
+
+def _veredicto_cola(b: Brecha) -> str:
+    """Qué dice del ahorro del Monte Carlo quitarle el rango PERT a la entrega confirmada."""
+    bajo, alto = b.simulado.intervalo
+    sin = b.sin_cola[b.plan]
+    if bajo <= sin <= alto:
+        return "dentro del intervalo simulado, así que ese rango explica la diferencia"
+    antes, ahora = b.montecarlo - b.simulado.media, sin - b.simulado.media
+    donde = "por debajo" if ahora < 0 else "por encima"
+    if antes * ahora < 0:
+        return (
+            f"{donde} del intervalo simulado. Ese rango explica el signo de la diferencia, no su tamaño: sin él, el "
+            "Monte Carlo se pasa para el otro lado, y esa parte no está explicada"
+        )
+    if abs(ahora) < abs(antes):
+        return (
+            f"todavía {donde} del intervalo simulado: ese rango explica una parte de la diferencia y el resto no está "
+            "explicado"
+        )
+    return (
+        f"{donde} del intervalo simulado y más lejos que antes: ese rango no explica la diferencia, que queda sin "
+        "explicar"
+    )
+
+
+def parrafos_brecha(res: Resultado) -> list[str]:
+    """Por qué el ahorro del Monte Carlo no es el simulado: lo que se midió y lo que queda sin explicar."""
+    b, v, dec = res.brecha, res.verificacion, res.decisiones
+    if b.plan == "nada":
+        return []
+    bajo, alto = b.simulado.intervalo
+    vale = res.valor.gastos_generales + res.valor.multa
+    titulo = (
+        "El ahorro del Monte Carlo y el simulado son compatibles."
+        if b.dentro
+        else f"El Monte Carlo prometía {'más' if b.exceso >= 0 else 'menos'} ahorro del que da la simulación."
+    )
+    directo = (
+        "el costo directo simulado es el mismo con y sin la decisión"
+        if abs(b.directo) < 0.5
+        else f"el costo directo simulado cambia {bs(b.directo)} con la decisión"
+    )
+    salida = [
+        "",
+        f"**{titulo}** Con la recomendada, {bs(b.montecarlo)} "
+        f"contra {bs(b.simulado.media)} (IC 95 %: {bs(bajo)} a {bs(alto)}): {contra_simulado(b)}. La diferencia está "
+        f"en las semanas que se ganan: {directo}, y la recomendada gana {decimal(b.semanas_montecarlo, 2)} semanas de "
+        f"obra según el Monte Carlo y {decimal(b.semanas_simuladas, 2)} en la simulación (una semana de atraso vale "
+        f"{bs(vale)} entre gastos generales y multa).",
+    ]
+    if b.suministro is None:
+        salida[-1] += " No se probó ninguna explicación: al corte no hay una entrega confirmada pendiente."
+        return salida
+    k = res.replan.pendiente.indice[b.suministro]
+    texto = f"**De dónde sale.** Sin decidir, {nombre(res, b.suministro)} es crítica en el "
+    texto += (
+        f"{pct(res.riesgo.por_plan['nada'].criticidad[k], 0)} de las corridas y el Monte Carlo termina la obra, en "
+        f"promedio, {_despues(b.sesgo_fin('nada'))} que la simulación"
+    )
+    if "renegociar" in b.fin_montecarlo and "renegociar" in v.planes:
+        resta = b.sesgo_fin("nada") - b.sesgo_fin("renegociar")
+        mc_renegociar = dec.esperado(dec.plan("nada")).total - dec.esperado(dec.plan("renegociar")).total
+        texto += (
+            f"; con la entrega renegociada lo es en el {pct(res.riesgo.por_plan['renegociar'].criticidad[k], 0)}, "
+            f"manda otra ruta y el Monte Carlo termina {_despues(b.sesgo_fin('renegociar'))}. La resta, "
+            f"{decimal(abs(resta), 2)} semanas, es lo que el Monte Carlo le atribuye de "
+            f"{'más' if resta >= 0 else 'menos'} a renegociar: sola, {bs(mc_renegociar)} contra "
+            f"{bs(v.ahorro('renegociar').media)} simulados"
+        )
+    texto += (
+        f". **Lo que se puede comprobar en el código:** a esa entrega, que el fabricante ya confirmó, el Monte Carlo "
+        f"le pone un rango PERT que le suma {decimal(b.cola, 2)} semanas en promedio; en el simulador el ascensor "
+        "llega en la fecha avisada, sin cola. Sin ese rango (las mismas decisiones y las mismas extracciones), el "
+        f"Monte Carlo prometería {bs(b.sin_cola[b.plan])} con la recomendada: {_veredicto_cola(b)}. "
+    )
+    escalado = b.escalado[b.plan]
+    acerca = abs(escalado - b.simulado.media) < abs(b.montecarlo - b.simulado.media)
+    texto += (
+        f"**Lo que {'la explicaría en parte' if acerca else 'no la explica'}:** escalar lo que no empezó por el "
+        f"rendimiento aprendido (×{decimal(res.escalada.factor, 3)}). Con las mismas decisiones, el Monte Carlo "
+        f"prometería {bs(escalado)}, {'más cerca' if acerca else 'más lejos'} de lo simulado"
+        + ("" if acerca or (escalado - b.simulado.media) * b.exceso >= 0 else " y para el otro lado")
+        + " (ver «Límites»)."
+    )
+    return [*salida, "", texto]
 
 
 def bloque_frontera(res: Resultado) -> str:
@@ -748,6 +831,76 @@ def bloque_frontera(res: Resultado) -> str:
             )
         )
     return "\n".join(filas)
+
+
+def bloque_limites(res: Resultado) -> str:
+    """Lo medido de «Límites»: cuánto promete de más el Monte Carlo y la decisión con lo pendiente escalado."""
+    b = res.brecha
+    if b.plan == "nada":
+        return bloque_escalado(res)
+    bajo, alto = b.simulado.intervalo
+    texto = (
+        f"**Medido: el ahorro que prometía el Monte Carlo contra el simulado.** {bs(b.montecarlo)} contra "
+        f"{bs(b.simulado.media)} (IC 95 %: {bs(bajo)} a {bs(alto)}): {contra_simulado(b)}."
+    )
+    if b.suministro is not None:
+        texto += (
+            f" Sin el rango PERT de la entrega confirmada ({b.suministro}), que en el simulador no tiene cola, el "
+            f"Monte Carlo prometería {bs(b.sin_cola[b.plan])}: {_veredicto_cola(b)} (ver «La decisión, simulada»)."
+        )
+    return "\n".join([texto, "", bloque_escalado(res)])
+
+
+def bloque_escalado(res: Resultado) -> str:
+    """La sensibilidad de «Límites»: la decisión con lo que no empezó escalado por el rendimiento aprendido."""
+    e, dec, v = res.escalada, res.decisiones, res.verificacion
+    nueva, caso = e.decisiones.recomendada, dec.recomendada
+    bajo, alto = e.ahorro.intervalo
+    v_bajo, v_alto = e.ventaja.intervalo
+    p_nueva = e.simulada.p_a_tiempo(res.contractual)
+    p_caso = v.planes[caso.id].p_a_tiempo(res.contractual)
+    texto = (
+        "**Medido: ¿qué pasaría con la decisión si lo pendiente se escalara por el rendimiento observado?** Con lo "
+        f"que no empezó multiplicado por ×{decimal(e.factor, 3)} (el rendimiento aprendido en la semana {res.corte}; "
+        "los suministros no se escalan) y la misma regla de decisión, "
+        + (
+            f"gana la misma opción, «{NOMBRE[nueva.id].lower()}»"
+            if e.misma_opcion
+            else f"gana otra opción: «{NOMBRE[nueva.id].lower()}» en vez de «{NOMBRE[caso.id].lower()}»"
+        )
+    )
+    if nueva.costo_acelerar > 0:
+        texto += f", acelerando {acelera(res, nueva)}"
+    texto += (
+        f": {bs(nueva.costo_extra)} de decisión en vez de {bs(caso.costo_extra)}. Aplicada a la obra simulada en los "
+        f"mismos {miles(v.futuros)} futuros, esa decisión ahorra {bs(e.ahorro.media)} frente a no hacer nada (IC 95 %: "
+        f"{bs(bajo)} a {bs(alto)})"
+    )
+    if v_bajo > 0:
+        texto += (
+            f", {bs(e.ventaja.media)} menos que la recomendada (IC 95 % de la diferencia: {bs(v_bajo)} a {bs(v_alto)})"
+        )
+        cierre = "Escalar no mejora el costo esperado en este caso"
+    elif v_alto < 0:
+        texto += (
+            f", {bs(-e.ventaja.media)} más que la recomendada (IC 95 % de la diferencia: {bs(-v_alto)} a {bs(-v_bajo)})"
+        )
+        cierre = "En este caso, escalar habría elegido mejor"
+    else:
+        texto += (
+            f": la diferencia con la recomendada ({bs(abs(e.ventaja.media))} a favor de "
+            f"{'la recomendada' if e.ventaja.media >= 0 else 'la escalada'}; IC 95 %: {bs(v_bajo)} a {bs(v_alto)}) no "
+            "se distingue de cero"
+        )
+        cierre = "En costo esperado, escalar da lo mismo en este caso"
+    texto += f", y termina a tiempo en el {pct(p_nueva, 0)} de los futuros contra el {pct(p_caso, 0)}. {cierre}"
+    if p_nueva > p_caso + 0.005:
+        texto += "; lo que compra es probabilidad de cumplir el contrato"
+    return (
+        texto + ". Es la sensibilidad de un caso en una semana de corte, no de las obras de la validación, y las "
+        "cifras del README no la usan: `replan.py` no escala lo pendiente y llevar el rendimiento observado a la "
+        "decisión sigue pendiente."
+    )
 
 
 def _en_el_caso(res: Resultado) -> str:
@@ -842,6 +995,7 @@ def bloque_aprende(res: Resultado) -> str:
         "",
         "Las decisiones se siguen evaluando con la replanificación clásica y el Monte Carlo: sus rangos PERT ya "
         "tienen la cola del atraso, y escalar además lo que falta por el rendimiento aprendido lo cobraría dos veces. "
-        "La comprobación por simulación (arriba) dice que esa cadena elige bien en este caso.",
+        "La comprobación por simulación (arriba) dice que esa cadena elige bien en este caso; qué decisión saldría "
+        "escalando lo pendiente está medido en «Límites».",
     ]
     return "\n".join(filas)

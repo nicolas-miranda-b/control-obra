@@ -175,3 +175,33 @@ def verificar(replan: Replan, avance: Avance, dec: Decisiones, valor: Valor, par
         planes["renegociar"] = simuladas["combinar"][0]
         planes["combinar"] = simuladas["combinar"][_indice(dec.curva_combinar, dec.punto("combinar"))]
     return Verificacion(n, valor.contractual, simuladas, planes, dec.recomendada.id)
+
+
+def simular_plan(
+    replan: Replan,
+    avance: Avance,
+    valor: Valor,
+    params: Parametros,
+    duraciones: Vector,
+    costo_decision: float,
+    curva: str,
+) -> Simulada:
+    """Un cronograma de decisión cualquiera, en los mismos futuros que :func:`verificar`.
+
+    El generador sale de la misma semilla y solo lo consume :func:`obra.simulacion.otro_futuro`
+    (con la suerte dada, ``simular`` no sortea nada): el futuro *f* de aquí es el futuro *f* de la
+    verificación, y el costo se puede restar obra por obra del de cualquiera de sus opciones.
+    ``replan`` es la replanificación contra la que se mide la decisión (``duraciones`` más cortas
+    que ``replan.duraciones`` son partidas aceleradas o una entrega adelantada).
+    """
+    eventos = eventos_del_caso(params.eventos)
+    interv = intervencion(replan, duraciones)
+    n = params.verificacion.futuros
+    costo, fin = np.zeros(n), np.zeros(n)
+    rng = np.random.default_rng([params.semilla, FLUJO_FUTUROS])
+    for f in range(n):
+        suerte = otro_futuro(avance, replan.corte, params.simulacion, params.inicio, rng)
+        obra = simular(replan.red, params.simulacion, eventos, params.inicio, rng, interv, suerte)
+        fin[f] = obra.fin_obra
+        costo[f] = obra.costo_final + costo_decision + valor.tiempo(obra.fin_obra)
+    return Simulada(curva, costo_decision, replan.calcular(duraciones).duracion, costo, fin)

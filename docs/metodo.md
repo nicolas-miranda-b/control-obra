@@ -287,7 +287,7 @@ Fernandes (2009) a severidad 1. Lo calcula `tests/test_paleta.py`. El naranja y 
 también su marcador y su rótulo directo, y la línea base y lo proyectado se distinguen por relleno
 (gris y rayado), no solo por color. Ninguna figura usa dos ejes verticales.
 
-## 12. La decisión, simulada (`simulacion.py`, `verificacion.py`)
+## 12. La decisión, simulada (`simulacion.py`, `verificacion.py`, `brecha.py`)
 
 El Monte Carlo elige la decisión con rangos PERT supuestos y el CPM de lo que falta; ninguno de los
 dos es el mundo que genera la obra. Como la obra es simulada, la decisión se le puede aplicar:
@@ -313,6 +313,35 @@ con *S* la semana en que termina la obra simulada. Se informan la media de *C*, 
 no hacer nada como diferencia **pareada** (media y error estándar de $C_{\text{nada}} - C$ futuro por
 futuro; intervalo de 95 % con ±1,96 errores), la probabilidad de terminar a tiempo y en qué fracción
 de los futuros la recomendada es la más barata de las cuatro.
+
+**El ahorro que se informa.** El titular da el ahorro simulado con su intervalo; el del Monte Carlo
+va al lado, como lo que prometía la cadena con que se eligió. Cuando no coinciden, `brecha.py` mide
+de dónde sale la diferencia sin cambiar la decisión. Como el ahorro es
+
+```math
+A = G \cdot \Delta S + M \cdot \Delta R - \text{prima} - \Delta D
+```
+
+(*ΔS* y *ΔR*: semanas de obra y de atraso que se evitan; *ΔD*: diferencia de costo directo), se
+comparan *ΔS* según el Monte Carlo y en la simulación, se mira si *ΔD* es cero y se compara el fin
+medio de cada opción en los dos mundos. Después se vuelve a correr el Monte Carlo con las mismas
+decisiones y las mismas extracciones, cambiando una sola cosa por vez:
+
+- **sin el rango PERT de la entrega confirmada** (tipo «suministro confirmado»: en el simulador el
+  ascensor llega en la fecha avisada, sin cola). Lo que ese rango le suma en promedio a la entrega
+  es $m\,[(o + p)\,\alpha / (\alpha + \beta) - o]$, con *m* lo que le falta y *o*, *p* el optimista y
+  el pesimista del tipo;
+- **con lo que no empezó escalado** por el rendimiento aprendido (paso 15), cada decisión con los
+  mismos ritmos.
+
+Si el ahorro así recalculado cae dentro del intervalo simulado, la diferencia queda explicada; si
+no, se informa qué parte no lo está.
+
+**Sensibilidad: decidir con lo pendiente escalado.** `brecha.escalada` escala lo que no empezó por
+el rendimiento aprendido, vuelve a armar las curvas de aceleración y a elegir con el Monte Carlo, y
+aplica la decisión que sale a la obra simulada en los mismos futuros (`verificacion.simular_plan`
+vuelve a sortearlos con la misma semilla), para restarla futuro por futuro de la recomendada. Es
+una sensibilidad: `replan.py`, con el que se decide, no escala.
 
 **Qué no hace.** No vuelve a elegir con la simulación: la decisión se elige con el Monte Carlo y se
 comprueba con la simulación. El mundo simulado es el mismo que generó la obra, así que comprueba que
