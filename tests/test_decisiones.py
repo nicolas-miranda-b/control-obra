@@ -135,6 +135,11 @@ def test_las_cifras_del_titular_son_las_de_la_tabla(resultado: Resultado, dec: D
         assert bs(cifra) in titular
     tabla = next(linea for linea in texto.splitlines() if linea.startswith("| Ahorro esperado"))
     assert tabla.endswith(f"| {bs(ahorro)} |")
+    # Y debajo, el ahorro de cada opción aplicada a la obra simulada, con su intervalo.
+    simulado = resultado.verificacion.ahorro(reco.id)
+    fila = next(linea for linea in texto.splitlines() if linea.startswith("| **Ahorro en la obra simulada"))
+    assert bs(simulado.media) in fila
+    assert bs(simulado.media) in titular
 
 
 def _toy_replan() -> Replan:

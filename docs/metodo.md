@@ -260,8 +260,7 @@ probabilidad 0,15 en las partidas que dependen de un suministro. Métricas, con 
 cada réplica y se mira en qué fracción de las obras la fecha real queda por debajo de su mediana
 (lo ideal: 50 %) y de su P80 (lo ideal: 80 %).
 
-**Lo que no se valida:** el resultado de las decisiones. El simulador no acelera ni renegocia, así
-que la validación mide los pronósticos de la obra tal como va, no el ahorro de la recomendada.
+**El resultado de las decisiones** se comprueba aparte, aplicándolas a la obra simulada (paso 12).
 
 ## 10. Sensibilidad (`sensibilidad.py`)
 
@@ -280,9 +279,140 @@ acelerar»). Se busca en una grilla de 0,02 (0,5 semanas para la renegociación)
 
 ## 11. Figuras
 
+La letra es DejaVu Sans (viene con matplotlib), así las figuras salen iguales en Windows y en Linux.
 Paleta para daltonismo: azul `#257de0`, naranja `#f47230` y aqua `#00b894`, en ese orden. Con todos
 los pares, la distancia mínima es ΔE 10,8 con protanopia, deuteranopia o tritanopia (azul y aqua con
 tritanopia) y 23 con visión normal: ΔE en OKLab ×100, con la simulación de Machado, Oliveira y
 Fernandes (2009) a severidad 1. Lo calcula `tests/test_paleta.py`. El naranja y el aqua no llegan a 3:1 de contraste sobre blanco, así que cada serie lleva
 también su marcador y su rótulo directo, y la línea base y lo proyectado se distinguen por relleno
 (gris y rayado), no solo por color. Ninguna figura usa dos ejes verticales.
+
+## 12. La decisión, simulada (`simulacion.py`, `verificacion.py`, `brecha.py`)
+
+El Monte Carlo elige la decisión con rangos PERT supuestos y el CPM de lo que falta; ninguno de los
+dos es el mundo que genera la obra. Como la obra es simulada, la decisión se le puede aplicar:
+
+- **Otro futuro.** La obra queda como fue hasta el corte; desde ahí se vuelven a sortear la lluvia
+  de las semanas que siguen y el rendimiento y el sobrecosto propios de las partidas que no
+  empezaron (`otro_futuro`). Lo que está en curso conserva su rendimiento: es lo que la obra ya ve.
+- **Acelerar** una partida multiplica su ritmo desde el corte por $d_{\text{antes}} / d_{\text{después}}$
+  (lo que le falta según el cronograma, sin y con la decisión). La mano de obra se paga por cuadrilla
+  y por semana, así que el trabajo cuesta lo mismo; la prima de acelerar (`red.py`) se suma aparte.
+  Un comienzo-comienzo sigue sin poder adelantar a su predecesora.
+- **Renegociar** adelanta la entrega del ascensor las semanas negociadas (deja al menos una semana
+  de lo que faltaba).
+
+Cada punto de las dos curvas de aceleración (y con eso las cuatro opciones) se simula en 300
+futuros, **con la misma suerte para todos**. El costo de cada futuro es
+
+```math
+C = \text{costo directo simulado} + \text{prima de la decisión} + G \cdot S + M \cdot \max(0,\ S - S_c)
+```
+
+con *S* la semana en que termina la obra simulada. Se informan la media de *C*, el ahorro frente a
+no hacer nada como diferencia **pareada** (media y error estándar de $C_{\text{nada}} - C$ futuro por
+futuro; intervalo de 95 % con ±1,96 errores), la probabilidad de terminar a tiempo y en qué fracción
+de los futuros la recomendada es la más barata de las cuatro.
+
+**El ahorro que se informa.** El titular da el ahorro simulado con su intervalo; el del Monte Carlo
+va al lado, como lo que prometía la cadena con que se eligió. Cuando no coinciden, `brecha.py` mide
+de dónde sale la diferencia sin cambiar la decisión. Como el ahorro es
+
+```math
+A = G \cdot \Delta S + M \cdot \Delta R - \text{prima} - \Delta D
+```
+
+(*ΔS* y *ΔR*: semanas de obra y de atraso que se evitan; *ΔD*: diferencia de costo directo), se
+comparan *ΔS* según el Monte Carlo y en la simulación, se mira si *ΔD* es cero y se compara el fin
+medio de cada opción en los dos mundos. Después se vuelve a correr el Monte Carlo con las mismas
+decisiones y las mismas extracciones, cambiando una sola cosa por vez:
+
+- **sin el rango PERT de la entrega confirmada** (tipo «suministro confirmado»: en el simulador el
+  ascensor llega en la fecha avisada, sin cola). Lo que ese rango le suma en promedio a la entrega
+  es $m\,[(o + p)\,\alpha / (\alpha + \beta) - o]$, con *m* lo que le falta y *o*, *p* el optimista y
+  el pesimista del tipo;
+- **con lo que no empezó escalado** por el rendimiento aprendido (paso 15), cada decisión con los
+  mismos ritmos.
+
+Si el ahorro así recalculado cae dentro del intervalo simulado, la diferencia queda explicada; si
+no, se informa qué parte no lo está.
+
+**Sensibilidad: decidir con lo pendiente escalado.** `brecha.escalada` escala lo que no empezó por
+el rendimiento aprendido, vuelve a armar las curvas de aceleración y a elegir con el Monte Carlo, y
+aplica la decisión que sale a la obra simulada en los mismos futuros (`verificacion.simular_plan`
+vuelve a sortearlos con la misma semilla), para restarla futuro por futuro de la recomendada. Es
+una sensibilidad: `replan.py`, con el que se decide, no escala.
+
+**Qué no hace.** No vuelve a elegir con la simulación: la decisión se elige con el Monte Carlo y se
+comprueba con la simulación. El mundo simulado es el mismo que generó la obra, así que comprueba que
+la cadena CPM + Monte Carlo elige bien bajo las reglas del simulador, no que esas reglas sean las de
+una obra real (en el simulador, dos cuadrillas no se estorban y el proveedor cumple lo que promete).
+
+## 13. Frontera costo-plazo (`frontera.py`)
+
+Cada punto de las curvas de aceleración es una decisión con su costo (renegociar más acelerar) y,
+con el Monte Carlo, sus semanas de obra esperadas $E[S]$. Un punto es **eficiente** si ningún otro
+tiene costo menor o igual y $E[S]$ menor o igual. Entre dos eficientes seguidos, el **costo por
+semana ganada** es
+
+```math
+\frac{\text{costo}_b - \text{costo}_a}{E[S]_a - E[S]_b}
+```
+
+Conviene avanzar por la frontera mientras ese costo sea menor que lo que una semana menos ahorra en
+gastos generales y multa esperados; el punto de menor costo final esperado es la recomendada. La
+frontera no tiene por qué ser convexa: cuando aparece otra ruta crítica, el costo por semana salta.
+
+## 14. Índice de sensibilidad (`montecarlo.py`)
+
+Además del índice de criticidad (en qué fracción de las corridas la partida es crítica), el de
+**sensibilidad** es la correlación de Spearman entre la duración de la partida y el fin de la obra
+en las corridas del Monte Carlo. Como la duración es creciente en la extracción *X* de la beta, se
+usa el rango de *X*; los empates se llevan el rango promedio. Una partida siempre crítica pero que
+casi no varía tiene sensibilidad baja; una que no siempre es crítica pero varía mucho puede tenerla
+alta. Las duraciones del Monte Carlo son independientes, así que no dice nada de partidas que en una
+obra real se atrasan juntas.
+
+## 15. El pronóstico que aprende (`aprende.py`)
+
+**Fecha.** Cada partida empezada (no los suministros) da una observación del rendimiento,
+$r_i = \log(\text{semanas reales} / \text{semanas planificadas})$, con lo hecho hasta el corte si
+sigue en curso (desde el 15 % de avance y una semana en obra). Modelo normal-normal con un previo
+centrado en el plan:
+
+```math
+\mu \sim \mathcal{N}(0;\ \tau^2) \qquad r_i \mid \mu \sim \mathcal{N}(\mu;\ \sigma^2)
+\qquad \hat\mu = \frac{\sum_i r_i / \sigma^2}{1/\tau^2 + n/\sigma^2}
+\qquad \operatorname{Var}(\mu \mid r) = \frac{1}{1/\tau^2 + n/\sigma^2}
+```
+
+Lo que no empezó dura $d \cdot e^{\hat\mu}$ y se recalcula el CPM de lo que falta (lo que está en
+curso ya va a su ritmo observado). Con pocas partidas, $\hat\mu$ se queda cerca de 0 (el plan); con
+muchas, sigue a los datos.
+
+**Costo.** Lo que falta de cada grupo de insumos *g* (acero, importado, local) se divide por el CPI
+del grupo contraído hacia el de la obra (*partial pooling*):
+
+```math
+CPI_g = \frac{EV_g + \kappa\, BAC_g}{AC_g + \kappa\, BAC_g / CPI}
+\qquad EAC = AC + \sum_g \frac{BAC_g - EV_g}{CPI_g}
+```
+
+Con κ muy grande es la EAC 1; con κ = 0, el CPI de cada grupo solo.
+
+**Elección de τ, σ y κ, fuera de muestra.** Se simulan 100 obras de **entrenamiento** con otro flujo
+del generador (`FLUJO_AJUSTE`), distintas de las 200 de la validación. En cada una y en cada corte se
+prueba la grilla de τ (0,03 a 0,12), σ (0,06 a 0,15) y κ (0 a 0,5), y se eligen los de menor error
+absoluto medio en los cortes de elección (semanas 30, 40 y 50). Las cifras que se publican se miden
+en las 200 obras de validación, que no se usaron para elegir nada.
+
+**Banda: predicción conforme.** Los errores de entrenamiento (pronóstico − real, por corte) dan sus
+cuantiles 10 y 90; la banda del pronóstico de hoy es $[\hat T - q_{0,9};\ \hat T - q_{0,1}]$ (en el
+costo, $\hat C / (1 + q)$). Con obras intercambiables contiene el valor real en el 80 % de los casos;
+en la validación se mide cuánto contiene de verdad.
+
+**Qué no hace.** No separa la lluvia del rendimiento: lo que se atrasó la estructura en la época de
+lluvias se le carga también a lo interior. No aprende correlaciones entre partidas ni sirve antes de
+que haya partidas empezadas (entonces es la replanificación CPM). Las decisiones no lo usan: el
+Monte Carlo ya pone la cola del atraso con sus rangos PERT, y escalar además lo que falta cobraría el
+atraso dos veces.

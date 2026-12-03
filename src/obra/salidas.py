@@ -17,7 +17,8 @@ from obra.decisiones import IDS, Plan
 from obra.formato import sabado, semana_de
 from obra.pipeline import Resultado
 from obra.sensibilidad import NOMBRE_FACTOR, UNIDAD_FACTOR
-from obra.validacion import METODOS_COSTO, METODOS_FECHA
+from obra.validacion import APRENDE_COSTO, APRENDE_FECHA, METODOS_COSTO, METODOS_FECHA
+from obra.verificacion import diferencia
 
 AVISO = (
     "Datos simulados con semilla fija: la obra, su avance, sus costos y sus atrasos. "
@@ -308,6 +309,141 @@ def filas_quiebres(res: Resultado) -> list[dict[str, Any]]:
     ]
 
 
+def filas_frontera(res: Resultado) -> list[dict[str, Any]]:
+    v = res.verificacion
+    filas = []
+    indices = {"acelerar": 0, "combinar": 0}
+    for p in res.frontera:
+        sim = v.curvas[p.curva][indices[p.curva]]
+        indices[p.curva] += 1
+        a = diferencia(v.planes["nada"].costo, sim.costo)
+        filas.append(
+            {
+                "curva": p.curva,
+                "costo_decision_bs": round(p.costo_decision),
+                "fin_cpm": r2(p.fin_cpm),
+                "semanas_esperadas": r2(p.semanas),
+                "p_a_tiempo": r4(p.p_a_tiempo),
+                "p50_fin": r2(p.p50),
+                "costo_esperado_bs": round(p.costo_esperado),
+                "eficiente": p.eficiente,
+                "costo_por_semana_bs": None if p.costo_semana is None else round(p.costo_semana),
+                "recomendado": p.recomendado,
+                "ahorro_simulado_bs": round(a.media),
+                "error_estandar_bs": round(a.error),
+                "p_a_tiempo_simulado": r4(sim.p_a_tiempo(res.contractual)),
+            }
+        )
+    return filas
+
+
+def filas_verificacion(res: Resultado) -> list[dict[str, Any]]:
+    v, dec = res.verificacion, res.decisiones
+    nada_mc = dec.esperado(dec.plan("nada")).total
+    filas = []
+    for plan in dec.planes:
+        if plan.id not in v.planes:
+            continue
+        s, c = v.planes[plan.id], res.riesgo.por_plan[plan.id]
+        a = v.ahorro(plan.id)
+        filas.append(
+            {
+                "id": plan.id,
+                "costo_decision_bs": round(plan.costo_extra),
+                "ahorro_montecarlo_bs": round(nada_mc - dec.esperado(plan).total),
+                "ahorro_simulado_bs": round(a.media),
+                "ic95_bajo_bs": round(a.intervalo[0]),
+                "ic95_alto_bs": round(a.intervalo[1]),
+                "costo_esperado_simulado_bs": round(s.esperado()),
+                "p_a_tiempo_montecarlo": r4(c.p_a_tiempo(res.contractual)),
+                "p_a_tiempo_simulado": r4(s.p_a_tiempo(res.contractual)),
+                "p50_fin_montecarlo": r2(c.percentil(0.5)),
+                "p50_fin_simulado": r2(s.percentil(0.5)),
+                "futuros": v.futuros,
+            }
+        )
+    return filas
+
+
+def filas_aprende(res: Resultado) -> list[dict[str, Any]]:
+    aj = res.ajuste
+    clasicos = {p.corte: p for p in res.validacion_obra.pronosticos}
+    filas = []
+    for p in res.aprende:
+        f = aj.banda_fecha(p.corte, p.fin)
+        c = aj.banda_costo(p.corte, p.costo)
+        clasico = clasicos.get(p.corte)
+        filas.append(
+            {
+                "corte": p.corte,
+                "partidas_observadas": p.n,
+                "rendimiento": r4(p.rendimiento),
+                "desvio_log": r4(p.desvio),
+                "fin": r2(p.fin),
+                "fin_bajo": r2(f[0]),
+                "fin_medio": r2(f[1]),
+                "fin_alto": r2(f[2]),
+                "fin_es": r2(clasico.fecha["es"]) if clasico else None,
+                "fin_cpm": r2(clasico.fecha["cpm"]) if clasico else None,
+                "costo_bs": round(p.costo),
+                "costo_bajo_bs": round(c[0]),
+                "costo_medio_bs": round(c[1]),
+                "costo_alto_bs": round(c[2]),
+                "eac_bs": round(clasico.costo[res.formula]) if clasico else None,
+                "fin_real": r2(res.validacion_obra.fin_real),
+                "costo_real_bs": round(res.validacion_obra.costo_real),
+            }
+        )
+    return filas
+
+
+def filas_aprende_validacion(res: Resultado) -> list[dict[str, Any]]:
+    v, aj = res.validacion, res.ajuste
+    filas = []
+    for m in ("es", "cpm", APRENDE_FECHA):
+        for c in v.cortes:
+            filas.append(
+                {
+                    "metodo": m,
+                    "que": "fecha",
+                    "corte": c,
+                    "error_absoluto_medio": r2(v.mae(m, (c,))),
+                    "sesgo": r2(v.sesgo_fecha(m, (c,))),
+                    "cobertura_banda": r4(v.cobertura_banda(aj, c)) if m == APRENDE_FECHA else None,
+                }
+            )
+    for m in (res.formula, APRENDE_COSTO):
+        for c in v.cortes:
+            filas.append(
+                {
+                    "metodo": m,
+                    "que": "costo",
+                    "corte": c,
+                    "error_absoluto_medio": r4(v.mape(m, (c,))),
+                    "sesgo": r4(v.sesgo_costo(m, (c,))),
+                    "cobertura_banda": r4(v.cobertura_banda(aj, c, costo=True)) if m == APRENDE_COSTO else None,
+                }
+            )
+    return filas
+
+
+def filas_riesgo_partidas(res: Resultado) -> list[dict[str, Any]]:
+    reco = res.decisiones.recomendada.id
+    crit_n, crit_r = res.riesgo.por_plan["nada"].criticidad, res.riesgo.por_plan[reco].criticidad
+    sens_n, sens_r = res.sensibilidad_partidas["nada"], res.sensibilidad_partidas[reco]
+    return [
+        {
+            "id": a.id,
+            "nombre": a.nombre,
+            "criticidad_nada": r4(crit_n[k]),
+            f"criticidad_{reco}": r4(crit_r[k]),
+            "sensibilidad_nada": r4(sens_n[k]),
+            f"sensibilidad_{reco}": r4(sens_r[k]),
+        }
+        for k, a in enumerate(res.replan.pendiente.actividades)
+    ]
+
+
 def resumen(res: Resultado) -> dict[str, Any]:
     """Las cifras principales de la corrida."""
     ind, lb, v, dec = res.indicadores, res.linea_base, res.validacion, res.decisiones
@@ -370,6 +506,55 @@ def resumen(res: Resultado) -> dict[str, Any]:
             "obra_fin_real": r2(res.avance.fin_obra),
             "obra_percentil_montecarlo": r4(res.percentil_real),
         },
+        "aprende": {
+            "previo": res.ajuste.previo,
+            "ruido": res.ajuste.ruido,
+            "contraccion": res.ajuste.contraccion,
+            "obras_entrenamiento": res.ajuste.obras,
+            "rendimiento_al_corte": r4(res.aprende_corte.rendimiento),
+            "fin_al_corte": r2(res.aprende_corte.fin),
+            "costo_al_corte_bs": round(res.aprende_corte.costo),
+            "error_fecha_eleccion": {
+                m: r2(res.validacion.mae(m, res.validacion.cortes_eleccion)) for m in ("es", "cpm", APRENDE_FECHA)
+            },
+            "error_costo_eleccion": {
+                m: r4(res.validacion.mape(m, res.validacion.cortes_eleccion)) for m in (res.formula, APRENDE_COSTO)
+            },
+        },
+        "verificacion": {
+            "futuros": res.verificacion.futuros,
+            "mejor_simulada": res.verificacion.mejor,
+            "gana_la_recomendada": res.verificacion.gana,
+            "frecuencia_mejor": r4(res.verificacion.frecuencia_mejor()),
+            "ahorro_simulado_bs": round(res.verificacion.ahorro(reco.id).media),
+        },
+        "brecha": {
+            "ahorro_montecarlo_bs": round(res.brecha.montecarlo),
+            "ahorro_simulado_bs": round(res.brecha.simulado.media),
+            "ahorro_simulado_ic95_bs": [round(x) for x in res.brecha.simulado.intervalo],
+            "exceso_montecarlo": r4(res.brecha.exceso),
+            "montecarlo_en_ic": res.brecha.dentro,
+            "semanas_montecarlo": r4(res.brecha.semanas_montecarlo),
+            "semanas_simuladas": r4(res.brecha.semanas_simuladas),
+            "costo_directo_bs": round(res.brecha.directo),
+            "fin_medio_montecarlo": {p: r4(x) for p, x in res.brecha.fin_montecarlo.items()},
+            "fin_medio_simulado": {p: r4(x) for p, x in res.brecha.fin_simulado.items()},
+            "suministro_confirmado": res.brecha.suministro,
+            "cola_suministro_sem": r4(res.brecha.cola),
+            "ahorro_sin_cola_bs": {p: round(x) for p, x in res.brecha.sin_cola.items()},
+            "ahorro_escalado_bs": {p: round(x) for p, x in res.brecha.escalado.items()},
+        },
+        "escalada": {
+            "factor": r4(res.escalada.factor),
+            "recomendada": res.escalada.decisiones.recomendada.id,
+            "misma_opcion": res.escalada.misma_opcion,
+            "costo_decision_bs": round(res.escalada.decisiones.recomendada.costo_extra),
+            "ahorro_simulado_bs": round(res.escalada.ahorro.media),
+            "ahorro_simulado_ic95_bs": [round(x) for x in res.escalada.ahorro.intervalo],
+            "diferencia_con_recomendada_bs": round(res.escalada.ventaja.media),
+            "diferencia_ic95_bs": [round(x) for x in res.escalada.ventaja.intervalo],
+            "p_a_tiempo_simulado": r4(res.escalada.simulada.p_a_tiempo(res.contractual)),
+        },
     }
 
 
@@ -397,6 +582,11 @@ def escribir_salidas(res: Resultado, directorio: Path) -> list[Path]:
         _csv(directorio / "validacion_replicas.csv", filas_replicas(res)),
         _csv(directorio / "sensibilidad.csv", filas_sensibilidad(res)),
         _csv(directorio / "quiebres.csv", filas_quiebres(res)),
+        _csv(directorio / "frontera.csv", filas_frontera(res)),
+        _csv(directorio / "verificacion.csv", filas_verificacion(res)),
+        _csv(directorio / "aprende.csv", filas_aprende(res)),
+        _csv(directorio / "aprende_validacion.csv", filas_aprende_validacion(res)),
+        _csv(directorio / "riesgo_partidas.csv", filas_riesgo_partidas(res)),
     ]
     ruta = directorio / "resumen.json"
     ruta.write_text(json.dumps(resumen(res), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

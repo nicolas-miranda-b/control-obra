@@ -1,0 +1,5 @@
+﻿id,costo_decision_bs,ahorro_montecarlo_bs,ahorro_simulado_bs,ic95_bajo_bs,ic95_alto_bs,costo_esperado_simulado_bs,p_a_tiempo_montecarlo,p_a_tiempo_simulado,p50_fin_montecarlo,p50_fin_simulado,futuros
+nada,0,0,0,0,0,24887835,0.0,0.0,78.49,77.72,300
+acelerar,110000,85380,86000,79604,92396,24801835,0.0,0.0,76.57,75.77,300
+renegociar,95000,219740,169333,157216,181450,24718501,0.0,0.0,75.41,75.14,300
+combinar,208108,332460,305559,296226,314892,24582276,0.0618,0.22,73.12,72.58,300

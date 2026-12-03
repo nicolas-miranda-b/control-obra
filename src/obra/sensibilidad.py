@@ -27,6 +27,7 @@ recomendada. Se busca en una grilla fina y se afina por bisección. Uno fuera de
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -185,6 +186,11 @@ class Sensibilidad:
     @property
     def empates(self) -> int:
         return sum(e.empata for e in self.escenarios)
+
+    def en_rango(self) -> list[Quiebre]:
+        """Los quiebres dentro del rango, del más cercano al caso base al más lejano (en escala logarítmica)."""
+        validos = [q for q in self.quiebres if q.en_rango and q.multiplicador is not None]
+        return sorted(validos, key=lambda q: abs(math.log(max(q.multiplicador or 1e-9, 1e-9))))
 
 
 def _multiplicadores(factor: str, params: Parametros) -> tuple[float, ...]:

@@ -31,6 +31,8 @@ DIR_WEB = Path("outputs/web")
 FLUJO_OBRA = 1  # la obra simulada: lluvia, productividad y costo de cada partida
 FLUJO_MONTECARLO = 2  # las duraciones PERT de lo que falta
 FLUJO_REPLICAS = 3  # las obras simuladas de la validación
+FLUJO_FUTUROS = 4  # otros futuros de la obra del caso, para simular cada decisión
+FLUJO_AJUSTE = 5  # las obras de entrenamiento del pronóstico que aprende (aparte de las de validación)
 
 
 @dataclass(frozen=True)
@@ -186,6 +188,45 @@ class SupuestosValidacion:
 
 
 @dataclass(frozen=True)
+class SupuestosVerificacion:
+    """Cuántos futuros de la obra del caso se simulan para comprobar cada decisión."""
+
+    # La obra hasta el corte queda como fue; desde el corte, otra lluvia y otro rendimiento
+    # en lo que no empezó. Cada futuro se simula con cada decisión (la misma suerte para todas).
+    futuros: int = 300
+
+    def __post_init__(self) -> None:
+        if self.futuros < 10:
+            raise ValueError("comprobar una decisión necesita al menos 10 futuros")
+
+
+@dataclass(frozen=True)
+class SupuestosAprendizaje:
+    """El pronóstico que aprende del avance: sus hiperparámetros se eligen en obras de entrenamiento.
+
+    Las obras de entrenamiento son otras que las de la validación (otro flujo del generador): lo
+    que se mide en la validación queda fuera de muestra.
+    """
+
+    obras: int = 100
+    # Grilla del desvío previo del logaritmo del rendimiento (cuánto puede alejarse del plan)
+    # y del ruido de cada partida (cuánto dice una sola partida del rendimiento de la obra).
+    previo: tuple[float, ...] = (0.03, 0.05, 0.08, 0.12)
+    ruido: tuple[float, ...] = (0.06, 0.10, 0.15)
+    # Grilla de la contracción del CPI de cada grupo de insumos hacia el CPI de la obra: Bs de
+    # presupuesto «prestados» del CPI de la obra, como fracción del presupuesto del grupo.
+    contraccion: tuple[float, ...] = (0.0, 0.02, 0.05, 0.1, 0.2, 0.5)
+    # Cuantiles de la banda del pronóstico (predicción conforme con los errores de entrenamiento).
+    banda: tuple[float, float] = (0.1, 0.9)
+
+    def __post_init__(self) -> None:
+        if self.obras < 5:
+            raise ValueError("el entrenamiento necesita al menos 5 obras")
+        if not 0 < self.banda[0] < 0.5 < self.banda[1] < 1:
+            raise ValueError("la banda va de un cuantil bajo a uno alto, alrededor de la mediana")
+
+
+@dataclass(frozen=True)
 class SupuestosSensibilidad:
     """Cuánto se mueve cada supuesto de la decisión (uno a la vez). **Escenarios.**"""
 
@@ -210,6 +251,8 @@ class Parametros:
     decision: SupuestosDecision = field(default_factory=SupuestosDecision)
     validacion: SupuestosValidacion = field(default_factory=SupuestosValidacion)
     sensibilidad: SupuestosSensibilidad = field(default_factory=SupuestosSensibilidad)
+    verificacion: SupuestosVerificacion = field(default_factory=SupuestosVerificacion)
+    aprendizaje: SupuestosAprendizaje = field(default_factory=SupuestosAprendizaje)
 
     def __post_init__(self) -> None:
         if self.inicio.weekday() != 0:
@@ -229,4 +272,6 @@ def escenario_rapido(semilla: int = SEMILLA) -> Parametros:
             corridas_montecarlo=200,
             replicas=replace(base.validacion.replicas, n=24),
         ),
+        verificacion=replace(base.verificacion, futuros=40),
+        aprendizaje=replace(base.aprendizaje, obras=16),
     )

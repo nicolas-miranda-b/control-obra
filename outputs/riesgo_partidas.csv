@@ -1,0 +1,20 @@
+﻿id,nombre,criticidad_nada,criticidad_combinar,sensibilidad_nada,sensibilidad_combinar
+A09,Estructura de los pisos 7 y 8 y losa de techo,0.01,0.6352,-0.0011,0.0668
+A10,Cubierta e impermeabilización del techo,0.0,0.0,0.003,0.0023
+A12,Mampostería de los pisos 5 a 8,0.01,0.6352,0.0098,0.1665
+A15,Instalación sanitaria de los pisos 5 a 8,0.0,0.0346,0.0164,0.033
+A16,Instalación eléctrica de los pisos 5 a 8,0.01,0.6002,-0.0261,0.3134
+A17,Revoque interior de planta baja al piso 4,0.0,0.0,0.0136,-0.0117
+A18,Revoque interior de los pisos 5 a 8,0.01,0.6348,-0.0002,0.1171
+A19,Contrapisos y carpetas,0.01,0.6348,0.0191,0.3176
+A20,Revoque y pintura de fachada,0.0,0.0004,-0.0075,-0.005
+A21,Carpintería de aluminio y vidrios,0.0,0.0004,0.01,0.0044
+A22,Pisos y revestimientos cerámicos,0.01,0.6348,0.017,0.4839
+A23,Carpintería de madera: puertas y muebles,0.0,0.0804,0.0237,0.0358
+A24,Artefactos sanitarios y grifería,0.0,0.0,0.0063,-0.0028
+A25,Pintura interior,0.01,0.5548,-0.0116,0.2314
+A26,Ascensores: fabricación e importación,0.99,0.3648,0.6214,0.2073
+A27,Ascensores: montaje y puesta en marcha,0.99,0.3648,0.7126,0.3136
+A28,"Acometida eléctrica, tablero general y medidores",0.0,0.0,0.0041,0.0234
+A29,"Obras exteriores: veredas, cerco y jardín",0.0,0.0,-0.0126,-0.0034
+A30,Limpieza final y entrega,1.0,1.0,0.1642,0.1663

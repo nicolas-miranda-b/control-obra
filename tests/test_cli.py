@@ -99,7 +99,8 @@ def test_readme_con_todos_los_bloques(tmp_path: Path, resultado: Resultado) -> N
     assert "viejo" not in texto
     assert texto.count("texto a mano") == len(BLOQUES)
     assert "Cómo va" in texto
-    assert "Recommendation" in texto
+    assert "In English" in texto
+    assert "**Decisión: " in texto
     # Sin el bloque principal no se toca nada.
     otro = tmp_path / "OTRO.md"
     otro.write_text("<!-- cifras-datos:inicio -->\nviejo\n<!-- cifras-datos:fin -->\n", encoding="utf-8")

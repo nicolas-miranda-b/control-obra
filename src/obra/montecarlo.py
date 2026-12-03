@@ -22,6 +22,7 @@ esperadas de cada punto de las curvas de aceleración dan su costo final esperad
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
@@ -154,6 +155,30 @@ def curva_riesgo(
             )
         )
     return CurvaRiesgo(plan, tuple(puntos))
+
+
+def rangos(v: Vector) -> Vector:
+    """Rangos de 1 a n; los empates se llevan el rango promedio."""
+    _, inversa, cuantos = np.unique(v, return_inverse=True, return_counts=True)
+    promedio = np.cumsum(cuantos) - (cuantos - 1) / 2.0
+    return np.asarray(promedio[inversa], dtype=np.float64)
+
+
+def sensibilidad(x: Vector, fin: Vector) -> Vector:
+    """Índice de sensibilidad de cada partida: correlación de Spearman entre su duración y el fin de la obra.
+
+    La duración de una partida en cada corrida es creciente en su extracción X (``a + X (b − a)``),
+    así que el rango de X es el de su duración. Una partida sin rango (sin riesgo) da 0.
+    """
+    rf = rangos(fin)
+    rf = rf - rf.mean()
+    salida = np.zeros(x.shape[1])
+    for k in range(x.shape[1]):
+        rx = rangos(x[:, k])
+        rx = rx - rx.mean()
+        denominador = math.sqrt(float(rx @ rx) * float(rf @ rf))
+        salida[k] = float(rx @ rf) / denominador if denominador > 0 else 0.0
+    return salida
 
 
 def esperanza(

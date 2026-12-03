@@ -224,5 +224,86 @@
     "obra_costo_real_bs": 21190910,
     "obra_fin_real": 77.17,
     "obra_percentil_montecarlo": 0.018
+  },
+  "aprende": {
+    "previo": 0.08,
+    "ruido": 0.1,
+    "contraccion": 0.05,
+    "obras_entrenamiento": 100,
+    "rendimiento_al_corte": 1.06,
+    "fin_al_corte": 77.98,
+    "costo_al_corte_bs": 21465880,
+    "error_fecha_eleccion": {
+      "es": 2.13,
+      "cpm": 2.45,
+      "aprende": 1.45
+    },
+    "error_costo_eleccion": {
+      "cpi": 0.0202,
+      "grupos": 0.0161
+    }
+  },
+  "verificacion": {
+    "futuros": 300,
+    "mejor_simulada": "combinar",
+    "gana_la_recomendada": true,
+    "frecuencia_mejor": 0.96,
+    "ahorro_simulado_bs": 305559
+  },
+  "brecha": {
+    "ahorro_montecarlo_bs": 332460,
+    "ahorro_simulado_bs": 305559,
+    "ahorro_simulado_ic95_bs": [
+      296226,
+      314892
+    ],
+    "exceso_montecarlo": 0.088,
+    "montecarlo_en_ic": false,
+    "semanas_montecarlo": 5.4058,
+    "semanas_simuladas": 5.1367,
+    "costo_directo_bs": 0,
+    "fin_medio_montecarlo": {
+      "nada": 78.5889,
+      "acelerar": 76.641,
+      "renegociar": 75.4482,
+      "combinar": 73.1855
+    },
+    "fin_medio_simulado": {
+      "nada": 77.7205,
+      "acelerar": 75.8185,
+      "renegociar": 75.0769,
+      "combinar": 72.6141
+    },
+    "suministro_confirmado": "A26",
+    "cola_suministro_sem": 0.7111,
+    "ahorro_sin_cola_bs": {
+      "nada": 0,
+      "acelerar": 70400,
+      "renegociar": 151000,
+      "combinar": 282596
+    },
+    "ahorro_escalado_bs": {
+      "nada": 0,
+      "acelerar": 33200,
+      "renegociar": 78820,
+      "combinar": 233092
+    }
+  },
+  "escalada": {
+    "factor": 1.06,
+    "recomendada": "combinar",
+    "misma_opcion": true,
+    "costo_decision_bs": 276066,
+    "ahorro_simulado_bs": 298734,
+    "ahorro_simulado_ic95_bs": [
+      293487,
+      303982
+    ],
+    "diferencia_con_recomendada_bs": 6825,
+    "diferencia_ic95_bs": [
+      182,
+      13467
+    ],
+    "p_a_tiempo_simulado": 0.5367
   }
 }

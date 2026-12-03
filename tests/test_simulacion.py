@@ -10,7 +10,15 @@ import pytest
 from obra.config import FLUJO_REPLICAS, Parametros
 from obra.cpm import Programa
 from obra.red import Red
-from obra.simulacion import Avance, eventos_al_azar, simular, sin_eventos
+from obra.simulacion import (
+    Avance,
+    Intervencion,
+    eventos_al_azar,
+    eventos_del_caso,
+    otro_futuro,
+    simular,
+    sin_eventos,
+)
 from obra.valor_ganado import curva_ac, curva_ev, curva_pv
 
 
@@ -95,3 +103,59 @@ def test_misma_semilla_misma_obra(red: Red, params: Parametros) -> None:
         np.testing.assert_array_equal(x.progreso, y.progreso)
         np.testing.assert_array_equal(x.costo, y.costo)
     assert not np.array_equal(a[0].fin, a[1].fin)
+
+
+def _caso(red: Red, params: Parametros, avance: Avance, intervencion: Intervencion | None = None) -> Avance:
+    """La obra del caso otra vez, con la misma suerte y, si se pasa, una decisión."""
+    eventos = eventos_del_caso(params.eventos)
+    return simular(
+        red, params.simulacion, eventos, params.inicio, np.random.default_rng(0), intervencion, avance.suerte
+    )
+
+
+def test_con_la_misma_suerte_sale_la_misma_obra(red: Red, params: Parametros, avance: Avance) -> None:
+    otra = _caso(red, params, avance)
+    np.testing.assert_array_equal(otra.progreso, avance.progreso)
+    np.testing.assert_array_equal(otra.costo, avance.costo)
+
+
+def test_acelerar_no_cambia_el_pasado_ni_el_costo_de_la_mano_de_obra(
+    red: Red, params: Parametros, avance: Avance
+) -> None:
+    corte = params.corte
+    acelerada = _caso(red, params, avance, Intervencion(corte, ritmo={"A19": 1.4, "A25": 1.25, "A27": 1.4}))
+    np.testing.assert_array_equal(acelerada.progreso[: corte + 1], avance.progreso[: corte + 1])
+    np.testing.assert_array_equal(acelerada.costo[: corte + 1], avance.costo[: corte + 1])
+    assert acelerada.fin_obra <= avance.fin_obra
+    for id in ("A19", "A25", "A27"):
+        k = red.indice[id]
+        assert acelerada.fin[k] < avance.fin[k], id
+    # Dos cuadrillas hacen el trabajo en la mitad de semanas: la mano de obra cuesta lo mismo.
+    assert acelerada.costo_final == pytest.approx(avance.costo_final, rel=1e-9)
+
+
+def test_renegociar_adelanta_la_entrega_del_ascensor(red: Red, params: Parametros, avance: Avance) -> None:
+    corte = params.corte
+    k = red.indice["A26"]
+    renegociada = _caso(red, params, avance, Intervencion(corte, adelanto={"A26": 4.0}))
+    assert renegociada.fin[k] == pytest.approx(avance.fin[k] - 4.0)
+    assert renegociada.fin_obra < avance.fin_obra
+    # Nunca antes del corte más una semana de lo que faltaba.
+    tope = _caso(red, params, avance, Intervencion(corte, adelanto={"A26": 50.0}))
+    assert tope.fin[k] == pytest.approx(corte + 1.0)
+    with pytest.raises(ValueError, match="1 o más"):
+        Intervencion(corte, ritmo={"A19": 0.5})
+
+
+def test_otro_futuro_deja_el_pasado_como_fue(red: Red, params: Parametros, avance: Avance) -> None:
+    corte = params.corte
+    eventos = eventos_del_caso(params.eventos)
+    rng = np.random.default_rng(7)
+    finales = set()
+    for _ in range(3):
+        suerte = otro_futuro(avance, corte, params.simulacion, params.inicio, rng)
+        otra = simular(red, params.simulacion, eventos, params.inicio, rng, suerte=suerte)
+        np.testing.assert_array_equal(otra.progreso[: corte + 1], avance.progreso[: corte + 1])
+        np.testing.assert_array_equal(otra.costo[: corte + 1], avance.costo[: corte + 1])
+        finales.add(round(otra.fin_obra, 6))
+    assert len(finales) > 1  # el futuro sí cambia
