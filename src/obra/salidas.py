@@ -626,6 +626,6 @@ def escribir_salidas(res: Resultado, directorio: Path) -> list[Path]:
     if filas := filas_plan_fijo(res):  # sin renegociación no hay plan que incumplir
         rutas.append(_csv(directorio / "plan_fijo.csv", filas))
     ruta = directorio / "resumen.json"
-    ruta.write_text(json.dumps(resumen(res), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    ruta.write_text(json.dumps(resumen(res), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     rutas.append(ruta)
     return rutas

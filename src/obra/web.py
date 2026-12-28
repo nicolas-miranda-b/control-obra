@@ -891,5 +891,5 @@ def exportar(res: Resultado, destino: Path) -> tuple[Path, dict[str, Any]]:
     destino.mkdir(parents=True, exist_ok=True)
     datos = obra_json(res)
     ruta = destino / ARCHIVO
-    ruta.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    ruta.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     return ruta, datos
