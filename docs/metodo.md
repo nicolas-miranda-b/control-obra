@@ -277,6 +277,20 @@ el desempate elige la que hace menos. Ese empate cuenta como cambio de decisión
 acelerar»). Se busca en una grilla de 0,02 (0,5 semanas para la renegociación) entre ×0 y ×3 (hasta
 ×2 en semanas) y se afina por bisección.
 
+**El plan fijo (`entrega.py`).** Todo lo anterior vuelve a elegir: con la entrega adelantada 2
+semanas, cambia lo que se acelera. Eso vale antes de firmar. Después, la renegociación y la
+aceleración ya están pagadas. Por eso se simula además la recomendada con todas sus partidas y su
+costo fijos y la entrega adelantada *h* = 0, 1, 2… semanas, hasta las negociadas, en los mismos
+futuros del paso 12:
+
+*A(h)* = E[costo final sin decidir − costo final del plan fijo con *h*]
+
+El quiebre es la *h* en que *A(h)* cruza cero: se baja de a una semana desde lo negociado y se afina
+por bisección (menos de 0,01 semanas). La misma cuenta contra acelerar sin renegociar da el segundo
+quiebre. El primero entra en la lista de quiebres como `semanas_plan_fijo`, ordenado con los demás
+por distancia logarítmica al caso base, y se informa siempre en el veredicto, sea o no el más cercano.
+Es una medida de cuánto se pierde, no de qué tan probable es que el proveedor no cumpla.
+
 ## 11. Figuras
 
 La letra es DejaVu Sans (viene con matplotlib), así las figuras salen iguales en Windows y en Linux.

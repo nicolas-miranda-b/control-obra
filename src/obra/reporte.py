@@ -54,7 +54,7 @@ from obra.montecarlo import PuntoRiesgo
 from obra.pipeline import Resultado
 from obra.replan import entrega_conocida
 from obra.salidas import AVISO
-from obra.sensibilidad import FACTORES, NOMBRE_FACTOR, Escenario, Quiebre, extremos
+from obra.sensibilidad import FACTOR_PLAN_FIJO, FACTORES, NOMBRE_FACTOR, Escenario, Quiebre, extremos
 from obra.validacion import METODOS_COSTO, METODOS_FECHA, NOMBRE_METODO
 from obra.valor_ganado import FORMULA_CORTA, FORMULAS, NOMBRE_FORMULA, SUPUESTO_FORMULA
 
@@ -774,6 +774,17 @@ def _ahorro_simulado(res: Resultado, negrita: bool = False) -> str:
     return f"{media} (IC 95 %: {bs(bajo)} a {bs(alto)})"
 
 
+def _condicion(res: Resultado) -> str:
+    """La condición del veredicto: cuánto tiene que cumplir el proveedor para que el plan pagado no pierda."""
+    p = res.sensibilidad.plan_fijo
+    if p is None or p.quiebre is None:
+        return ""
+    return (
+        f" **Depende de que el proveedor cumpla:** si {_entrega_corta(res, p.quiebre)}, el plan ya pagado cuesta más "
+        "que no hacer nada."
+    )
+
+
 def bloque_titular(res: Resultado) -> str:
     """La apertura del README: la decisión en una frase y una tabla con las seis cifras que la sostienen."""
     dec, ind, v, b = res.decisiones, res.indicadores, res.verificacion, res.brecha
@@ -844,6 +855,8 @@ def bloque_titular(res: Resultado) -> str:
                 "una semana de atraso (gastos generales y multa)",
             )
         )
+    if incumple := _si_no_cumple(res):
+        filas.append(_fila("Si el proveedor no cumple", incumple))
     cercano = _quiebre_cercano(res)
     filas.append(
         _fila(
@@ -860,7 +873,8 @@ def bloque_titular(res: Resultado) -> str:
             f"{_ahorro_simulado(res, negrita=True)} frente a no hacer nada. El Monte Carlo PERT con que se eligió "
             f"prometía {bs(b.montecarlo)}: {galeria.contra_simulado(b)}."
             + ("" if v.gana else f" **Ojo:** simulada, la opción más barata es «{NOMBRE[v.mejor].lower()}».")
-            + (" No asegura el plazo." if max(p_mc, p_sim) < 0.5 else ""),
+            + (" No asegura el plazo." if max(p_mc, p_sim) < 0.5 else "")
+            + _condicion(res),
             "",
             *filas,
         ]
@@ -966,13 +980,75 @@ def nombre_rival(recomendada: str, rival: str | None) -> str:
     return NOMBRE[rival or "nada"]
 
 
+def _entrega_corta(res: Resultado, valor: float) -> str:
+    """ "el proveedor adelanta la entrega menos de 2,1 de las 6 semanas negociadas"."""
+    p = res.sensibilidad.plan_fijo
+    negociadas = p.negociadas if p is not None else res.params.decision.renegociar_semanas
+    return f"el proveedor adelanta la entrega menos de {decimal(valor, 1)} de las {semanas(negociadas)} negociadas"
+
+
+def _si_no_cumple(res: Resultado) -> str:
+    """Lo que pasa con el plan ya pagado si la entrega se adelanta menos de lo negociado; vacío si no renegocia."""
+    p = res.sensibilidad.plan_fijo
+    if p is None:
+        return ""
+    peor = p.casos[0]
+    if p.quiebre is None:
+        fin = (
+            f"aunque la entrega no se adelante nada, ahorra {bs(peor.ahorro.media)} frente a no hacer nada"
+            if peor.ahorro.media > 0
+            else "cuesta más que no hacer nada aunque el proveedor cumpla"
+        )
+        return f"El plan cuesta lo mismo ({bs(p.costo)}) si el proveedor no cumple; {fin}"
+    texto = (
+        f"El plan cuesta lo mismo ({bs(p.costo)}) si el proveedor no cumple. Si {_entrega_corta(res, p.quiebre)}, "
+        f"**cuesta más que no hacer nada**; si no la adelanta nada, se pierden {bs(-peor.ahorro.media)}"
+    )
+    if p.alternativa is not None and p.quiebre_alternativa is not None:
+        texto += (
+            f". Con menos de {semanas(p.quiebre_alternativa)}, habría convenido {NOMBRE[p.alternativa].lower()} sin "
+            "renegociar"
+        )
+    return texto
+
+
+def tabla_plan_fijo(res: Resultado) -> list[str]:
+    p = res.sensibilidad.plan_fijo
+    if p is None:
+        return []
+    filas = [
+        "",
+        f"**Con el plan ya pagado.** Los quiebres de arriba vuelven a elegir: suponen que el adelanto se conoce antes "
+        f"de decidir. El de la entrega se conoce después. {_si_no_cumple(res)}. Medido en los mismos "
+        f"{miles(res.verificacion.futuros)} futuros de la obra simulada, sin suponer devolución ni multa al proveedor:",
+        "",
+        _fila(
+            "La entrega se adelanta",
+            "Ahorro frente a no hacer nada",
+            *([f"Frente a {NOMBRE[p.alternativa].lower()} sin renegociar"] if p.alternativa else []),
+        ),
+        _fila("---", "---:", *(["---:"] if p.alternativa else [])),
+    ]
+    for c in p.casos:
+        filas.append(
+            _fila(
+                semanas(c.semanas) + (" (lo negociado)" if c is p.casos[-1] else ""),
+                bs(c.ahorro.media),
+                *([bs(c.ventaja_alternativa.media)] if c.ventaja_alternativa is not None else []),
+            )
+        )
+    return filas
+
+
 def texto_quiebre(res: Resultado, q: Quiebre) -> str:
     reco = NOMBRE[res.sensibilidad.recomendada].lower()
     rival = nombre_rival(res.sensibilidad.recomendada, q.rival).lower()
+    if q.factor == FACTOR_PLAN_FIJO and res.sensibilidad.plan_fijo is not None:
+        return f"con todo ya pagado, si {_entrega_corta(res, q.valor or 0.0)}, la decisión cuesta más que no hacer nada"
     if q.factor == "semanas_renegociacion":
         return (
-            f"si el proveedor del ascensor adelanta la entrega menos de {semanas(q.valor or 0.0)} (en vez de "
-            f"{semanas(res.params.decision.renegociar_semanas)}), conviene {rival} en lugar de {reco}"
+            f"si antes de decidir se sabe que el proveedor adelanta la entrega menos de {semanas(q.valor or 0.0)} "
+            f"(en vez de {semanas(res.params.decision.renegociar_semanas)}), conviene {rival} en lugar de {reco}"
         )
     if q.factor == "multa":
         return (
@@ -1135,6 +1211,7 @@ def bloque_recomendacion(res: Resultado) -> str:
             f"Carlo termina a tiempo en el {pct(p)} de las corridas, con la mediana en la semana "
             f"{semana_de(c.percentil(0.5))}"
             + (": no asegura la fecha contractual, achica la multa esperada." if p < 0.5 else ".")
+            + _condicion(res)
         )
     else:
         lineas.append(titular)
@@ -1689,6 +1766,7 @@ def bloque_sensibilidad(res: Resultado) -> str:
     cercano = _quiebre_cercano(res)
     if cercano is not None:
         filas += ["", f"**El quiebre más cercano:** {texto_quiebre(res, cercano)}."]
+    filas += tabla_plan_fijo(res)
     return "\n".join(filas)
 
 
@@ -1712,7 +1790,7 @@ def bloque_ingles(res: Resultado) -> str:
     )
     if reco.id == "nada":
         return estado + " **Decision: do nothing**: neither option pays for itself."
-    v, b = res.verificacion, res.brecha
+    v, b, fijo = res.verificacion, res.brecha, res.sensibilidad.plan_fijo
     a = b.simulado
     c, s = res.riesgo.por_plan[reco.id], v.planes[reco.id]
     p_mc, p_sim = c.p_a_tiempo(res.contractual), s.p_a_tiempo(res.contractual)
@@ -1729,6 +1807,12 @@ def bloque_ingles(res: Resultado) -> str:
         f"{'more' if b.exceso >= 0 else 'less'} and {'inside' if b.dentro else 'outside'} that interval. "
         + ("It does not secure the contract date: the" if max(p_mc, p_sim) < 0.5 else "The")
         + f" chance of meeting it is {p_mc * 100:.0f} % by the Monte Carlo and {p_sim * 100:.0f} % simulated."
+        + (
+            f" It depends on the supplier: once paid, the plan costs more than doing nothing if the lift arrives less "
+            f"than {fijo.quiebre:.1f} weeks early instead of the {fijo.negociadas:.0f} agreed."
+            if fijo is not None and fijo.quiebre is not None
+            else ""
+        )
     )
 
 

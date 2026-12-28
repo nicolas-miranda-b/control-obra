@@ -23,6 +23,10 @@ cuesten lo mismo: se deja de acelerar.
 El **quiebre** de cada supuesto es el valor en que otra opción pasa a costar menos que la
 recomendada. Se busca en una grilla fina y se afina por bisección. Uno fuera de
 ``rango_quiebre`` se informa como «sin quiebre en un rango razonable».
+
+Volver a elegir supone que el supuesto se conoce antes de decidir. El adelanto de la entrega se
+conoce después de pagar: ese quiebre, con el plan fijo, sale de :mod:`obra.entrega` y se ordena
+junto con los demás.
 """
 
 from __future__ import annotations
@@ -34,14 +38,18 @@ import numpy as np
 
 from obra.config import Parametros
 from obra.decisiones import IDS, Curva, Decisiones, Evaluar, Valor, con_riesgo, curva_aceleracion, renegociado
+from obra.entrega import PlanFijo
 
+# Los supuestos con que se vuelve a elegir la decisión.
 FACTORES = ("multa", "gastos_generales", "costo_acelerar", "costo_renegociar", "semanas_renegociacion")
+FACTOR_PLAN_FIJO = "semanas_plan_fijo"  # el adelanto de la entrega, con el plan ya pagado
 NOMBRE_FACTOR = {
     "multa": "Multa por semana de atraso",
     "gastos_generales": "Gastos generales por semana",
     "costo_acelerar": "Costo de acelerar (todas las partidas)",
     "costo_renegociar": "Costo de renegociar el ascensor",
     "semanas_renegociacion": "Semanas que gana la entrega del ascensor",
+    FACTOR_PLAN_FIJO: "Semanas que gana la entrega del ascensor, con el plan ya pagado",
 }
 UNIDAD_FACTOR = {
     "multa": "Bs por semana",
@@ -49,6 +57,7 @@ UNIDAD_FACTOR = {
     "costo_acelerar": "multiplicador",
     "costo_renegociar": "Bs",
     "semanas_renegociacion": "semanas",
+    FACTOR_PLAN_FIJO: "semanas",
 }
 PASO_GRILLA = 0.02  # multiplicadores
 PASO_SEMANAS = 0.5
@@ -175,6 +184,7 @@ class Sensibilidad:
     escenarios: tuple[Escenario, ...]
     quiebres: tuple[Quiebre, ...]
     rango: tuple[float, float]
+    plan_fijo: PlanFijo | None = None  # el plan ya pagado y la entrega adelantada menos de lo negociado
 
     def de(self, factor: str) -> list[Escenario]:
         return [e for e in self.escenarios if e.factor == factor]
@@ -187,9 +197,23 @@ class Sensibilidad:
     def empates(self) -> int:
         return sum(e.empata for e in self.escenarios)
 
+    @property
+    def quiebre_plan_fijo(self) -> Quiebre | None:
+        """El adelanto de la entrega por debajo del cual el plan ya pagado cuesta más que no hacer nada."""
+        p = self.plan_fijo
+        if p is None or p.quiebre is None:
+            return None
+        return Quiebre(FACTOR_PLAN_FIJO, "nada", p.multiplicador, p.quiebre, True, "abajo")
+
+    @property
+    def todos(self) -> tuple[Quiebre, ...]:
+        """Los quiebres que vuelven a elegir y el del plan ya pagado."""
+        q = self.quiebre_plan_fijo
+        return self.quiebres if q is None else (*self.quiebres, q)
+
     def en_rango(self) -> list[Quiebre]:
         """Los quiebres dentro del rango, del más cercano al caso base al más lejano (en escala logarítmica)."""
-        validos = [q for q in self.quiebres if q.en_rango and q.multiplicador is not None]
+        validos = [q for q in self.todos if q.en_rango and q.multiplicador is not None]
         return sorted(validos, key=lambda q: abs(math.log(max(q.multiplicador or 1e-9, 1e-9))))
 
 
@@ -232,7 +256,9 @@ def _quiebre(ev: Evaluador, factor: str, reco: str, lado: str, rango: tuple[floa
     return Quiebre(factor, None, None, None, False, lado)
 
 
-def sensibilidad(dec: Decisiones, params: Parametros, evaluar: Evaluar) -> Sensibilidad:
+def sensibilidad(
+    dec: Decisiones, params: Parametros, evaluar: Evaluar, plan_fijo: PlanFijo | None = None
+) -> Sensibilidad:
     ev = Evaluador(dec, params, evaluar)
     reco = ev.ganador(ev.base)
     escenarios = []
@@ -264,7 +290,7 @@ def sensibilidad(dec: Decisiones, params: Parametros, evaluar: Evaluar) -> Sensi
         for lado in ("abajo", "arriba"):
             q = _quiebre(ev, factor, reco, lado, rango)
             quiebres.append(q)
-    return Sensibilidad(reco, tuple(escenarios), tuple(quiebres), rango)
+    return Sensibilidad(reco, tuple(escenarios), tuple(quiebres), rango, plan_fijo)
 
 
 def extremos(sens: Sensibilidad) -> list[tuple[str, Escenario, Escenario]]:

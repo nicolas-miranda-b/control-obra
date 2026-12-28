@@ -305,8 +305,42 @@ def filas_quiebres(res: Resultado) -> list[dict[str, Any]]:
             "unidad": UNIDAD_FACTOR[q.factor],
             "en_rango": q.en_rango,
         }
-        for q in res.sensibilidad.quiebres
+        for q in res.sensibilidad.todos
     ]
+
+
+def filas_plan_fijo(res: Resultado) -> list[dict[str, Any]]:
+    """El plan ya pagado, con la entrega adelantada de 0 semanas a las negociadas (vacío si no renegocia)."""
+    p = res.sensibilidad.plan_fijo
+    if p is None:
+        return []
+    return [
+        {
+            "semanas_de_adelanto": r2(c.semanas),
+            "costo_pagado_bs": round(p.costo),
+            "ahorro_contra_no_hacer_nada_bs": round(c.ahorro.media),
+            "ic95_bajo_bs": round(c.ahorro.intervalo[0]),
+            "ic95_alto_bs": round(c.ahorro.intervalo[1]),
+            "alternativa": p.alternativa,
+            "ventaja_contra_alternativa_bs": None
+            if c.ventaja_alternativa is None
+            else round(c.ventaja_alternativa.media),
+        }
+        for c in p.casos
+    ]
+
+
+def resumen_plan_fijo(res: Resultado) -> dict[str, Any] | None:
+    p = res.sensibilidad.plan_fijo
+    if p is None:
+        return None
+    return {
+        "semanas_negociadas": r2(p.negociadas),
+        "costo_pagado_bs": round(p.costo),
+        "quiebre_semanas": None if p.quiebre is None else r2(p.quiebre),
+        "alternativa": p.alternativa,
+        "quiebre_alternativa_semanas": None if p.quiebre_alternativa is None else r2(p.quiebre_alternativa),
+    }
 
 
 def filas_frontera(res: Resultado) -> list[dict[str, Any]]:
@@ -491,6 +525,7 @@ def resumen(res: Resultado) -> dict[str, Any]:
             "recomendada": reco.id,
             "planes": [resumen_plan(res, p) for p in dec.planes],
         },
+        "plan_fijo": resumen_plan_fijo(res),
         "linea_base": {
             "costo_regla_bs": round(lb.costo_regla),
             "costo_sin_valor_ganado_bs": round(lb.costo_sin_valor_ganado),
@@ -588,6 +623,8 @@ def escribir_salidas(res: Resultado, directorio: Path) -> list[Path]:
         _csv(directorio / "aprende_validacion.csv", filas_aprende_validacion(res)),
         _csv(directorio / "riesgo_partidas.csv", filas_riesgo_partidas(res)),
     ]
+    if filas := filas_plan_fijo(res):  # sin renegociación no hay plan que incumplir
+        rutas.append(_csv(directorio / "plan_fijo.csv", filas))
     ruta = directorio / "resumen.json"
     ruta.write_text(json.dumps(resumen(res), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     rutas.append(ruta)

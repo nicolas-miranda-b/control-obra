@@ -322,6 +322,7 @@ def validacion(res: Resultado) -> dict[str, Any]:
 
 def sensibilidad(res: Resultado) -> dict[str, Any]:
     s = res.sensibilidad
+    p = s.plan_fijo
     return {
         "recomendada": s.recomendada,
         "factores": [
@@ -353,6 +354,27 @@ def sensibilidad(res: Resultado) -> dict[str, Any]:
             for f in FACTORES
             if s.de(f)
         ],
+        "plan_fijo": None
+        if p is None
+        else {
+            "actividad": p.actividad,
+            "negociadas": round(p.negociadas, 2),
+            "costo": round(p.costo),
+            "alternativa": p.alternativa,
+            "quiebre": None if p.quiebre is None else round(p.quiebre, 2),
+            "quiebre_alternativa": None if p.quiebre_alternativa is None else round(p.quiebre_alternativa, 2),
+            "casos": [
+                {
+                    "semanas": round(c.semanas, 2),
+                    "ahorro": round(c.ahorro.media),
+                    "ahorro_ic95": _ic95(c.ahorro),
+                    "ventaja_alternativa": None
+                    if c.ventaja_alternativa is None
+                    else round(c.ventaja_alternativa.media),
+                }
+                for c in p.casos
+            ],
+        },
     }
 
 

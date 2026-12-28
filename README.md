@@ -8,7 +8,7 @@ atrasado y sobre el presupuesto, con el ascensor demorado y la fecha contractual
 Caso de portafolio con **datos simulados** y supuestos con nombre; cada cifra sale del código.
 
 <!-- cifras-titular:inicio -->
-**Decisión: renegociar la entrega del ascensor y acelerar contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas.** Cuesta Bs 208.108 y, aplicada a la obra simulada en 300 futuros desde la semana 40, ahorra **Bs 305.559** (IC 95 %: Bs 296.226 a Bs 314.892) frente a no hacer nada. El Monte Carlo PERT con que se eligió prometía Bs 332.460: un 9 % más, fuera de ese intervalo. No asegura el plazo.
+**Decisión: renegociar la entrega del ascensor y acelerar contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas.** Cuesta Bs 208.108 y, aplicada a la obra simulada en 300 futuros desde la semana 40, ahorra **Bs 305.559** (IC 95 %: Bs 296.226 a Bs 314.892) frente a no hacer nada. El Monte Carlo PERT con que se eligió prometía Bs 332.460: un 9 % más, fuera de ese intervalo. No asegura el plazo. **Depende de que el proveedor cumpla:** si el proveedor adelanta la entrega menos de 2,1 de las 6 semanas negociadas, el plan ya pagado cuesta más que no hacer nada.
 
 | A la semana 40 | Obra simulada (semilla 20261129); precios, plazos y multa, supuestos |
 | --- | --- |
@@ -17,6 +17,7 @@ Caso de portafolio con **datos simulados** y supuestos con nombre; cada cifra sa
 | Ahorro frente a no hacer nada | **Bs 305.559** (IC 95 %: Bs 296.226 a Bs 314.892) en la obra simulada, donde es la más barata de las cuatro opciones en el 96 % de los futuros. El Monte Carlo prometía Bs 332.460: un 9 % más, fuera de ese intervalo |
 | Probabilidad de cumplir el contrato | 6,2 % según el Monte Carlo y 22 % en la obra simulada: no asegura la fecha, achica la multa esperada |
 | La semana siguiente | Hasta aquí, cada semana esperada que se gana cuesta como mucho Bs 64.873; la siguiente costaría Bs 111.695, más que los Bs 100.000 que vale como máximo una semana de atraso (gastos generales y multa) |
+| Si el proveedor no cumple | El plan cuesta lo mismo (Bs 208.108) si el proveedor no cumple. Si el proveedor adelanta la entrega menos de 2,1 de las 6 semanas negociadas, **cuesta más que no hacer nada**; si no la adelanta nada, se pierden Bs 208.108. Con menos de 2,9 semanas, habría convenido acelerar partidas críticas sin renegociar |
 | Qué la cambiaría | El quiebre más cercano: si acelerar costara 2,23 veces lo supuesto (+123 %), conviene renegociar el ascensor sin acelerar |
 <!-- cifras-titular:fin -->
 
@@ -37,7 +38,7 @@ distancia entre las dos curvas, y qué parte queda sin explicar, está en
 > semanas de obra desde el lunes 23 de febrero de 2026 (la semana *n* va del instante *n* − 1 al *n*).
 
 <!-- cifras-ingles:inicio -->
-**In English.** A project-control case for an 8-storey apartment building in Santa Cruz de la Sierra, Bolivia. Progress, costs and delays are simulated (seed 20261129); prices, deadlines and penalties are named assumptions; amounts in bolivianos (Bs). At week 40 (28 November 2026) the building is 3.8 weeks late and over budget (SPI 0.88, CPI 0.92); doing nothing, it costs Bs 21.72 million in direct cost and finishes in week 78, 6 weeks past the contract date. **Decision: renegotiating the lift delivery and crashing the finishing works**, for Bs 208,108. Applied to the simulated project in 300 alternative futures, it saves **Bs 305,559** against doing nothing (95 % CI Bs 296,226 to Bs 314,892) and is the cheapest of the four options in 96 % of them. The 5,000-run PERT Monte Carlo that chose it promised Bs 332,460, 9 % more and outside that interval. It does not secure the contract date: the chance of meeting it is 6 % by the Monte Carlo and 22 % simulated.
+**In English.** A project-control case for an 8-storey apartment building in Santa Cruz de la Sierra, Bolivia. Progress, costs and delays are simulated (seed 20261129); prices, deadlines and penalties are named assumptions; amounts in bolivianos (Bs). At week 40 (28 November 2026) the building is 3.8 weeks late and over budget (SPI 0.88, CPI 0.92); doing nothing, it costs Bs 21.72 million in direct cost and finishes in week 78, 6 weeks past the contract date. **Decision: renegotiating the lift delivery and crashing the finishing works**, for Bs 208,108. Applied to the simulated project in 300 alternative futures, it saves **Bs 305,559** against doing nothing (95 % CI Bs 296,226 to Bs 314,892) and is the cheapest of the four options in 96 % of them. The 5,000-run PERT Monte Carlo that chose it promised Bs 332,460, 9 % more and outside that interval. It does not secure the contract date: the chance of meeting it is 6 % by the Monte Carlo and 22 % simulated. It depends on the supplier: once paid, the plan costs more than doing nothing if the lift arrives less than 2.1 weeks early instead of the 6 agreed.
 <!-- cifras-ingles:fin -->
 
 Method: a hand-written CPM, earned value and earned schedule, time-cost crashing and a PERT Monte
@@ -66,7 +67,7 @@ aprende del avance, validado fuera de muestra. Qué se compara contra qué, en
 <!-- cifras:inicio -->
 Semilla 20261129. Montos en **Bs**; tiempo en **semanas de obra** (horizonte semanal). **La obra, su avance, sus costos y sus atrasos son simulados; presupuesto, plazos, multa y costos de acelerar, supuestos.**
 
-**Renegociar la entrega del ascensor y acelerar contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas.** Cuesta Bs 208.108 (Bs 95.000 la renegociación y Bs 113.108 acelerar) y adelanta el fin del cronograma de la semana 78 a la **72** (la fecha contractual). **Ahorra Bs 305.559 (IC 95 %: Bs 296.226 a Bs 314.892)** frente a no hacer nada: es el promedio de aplicarla a la obra simulada en 300 futuros desde la semana 40, donde es la más barata de las cuatro en el 96 % de los futuros y termina a tiempo en el 22 %. El Monte Carlo de 5.000 corridas con que se eligió prometía más: bajar el costo final esperado de Bs 25.312.151 a Bs 24.979.691, un ahorro de Bs 332.460 (un 9 % más, fuera de ese intervalo), porque en promedio la obra terminaría 5,4 semanas antes (Bs 216.232 de gastos generales) y pagaría 5,4 semanas menos de multa (Bs 324.336); en la simulación gana 5,1 semanas (ver «La decisión, simulada»). Según el Monte Carlo termina a tiempo en el 6,2 % de las corridas, con la mediana en la semana 74: no asegura la fecha contractual, achica la multa esperada.
+**Renegociar la entrega del ascensor y acelerar contrapisos y carpetas (A19) 2 semanas y pintura interior (A25) 0,5 semanas.** Cuesta Bs 208.108 (Bs 95.000 la renegociación y Bs 113.108 acelerar) y adelanta el fin del cronograma de la semana 78 a la **72** (la fecha contractual). **Ahorra Bs 305.559 (IC 95 %: Bs 296.226 a Bs 314.892)** frente a no hacer nada: es el promedio de aplicarla a la obra simulada en 300 futuros desde la semana 40, donde es la más barata de las cuatro en el 96 % de los futuros y termina a tiempo en el 22 %. El Monte Carlo de 5.000 corridas con que se eligió prometía más: bajar el costo final esperado de Bs 25.312.151 a Bs 24.979.691, un ahorro de Bs 332.460 (un 9 % más, fuera de ese intervalo), porque en promedio la obra terminaría 5,4 semanas antes (Bs 216.232 de gastos generales) y pagaría 5,4 semanas menos de multa (Bs 324.336); en la simulación gana 5,1 semanas (ver «La decisión, simulada»). Según el Monte Carlo termina a tiempo en el 6,2 % de las corridas, con la mediana en la semana 74: no asegura la fecha contractual, achica la multa esperada. **Depende de que el proveedor cumpla:** si el proveedor adelanta la entrega menos de 2,1 de las 6 semanas negociadas, el plan ya pagado cuesta más que no hacer nada.
 
 **Cómo va (semana 40, 28 de noviembre de 2026).** Va 3,8 semanas atrasada (earned schedule) y un 9,3 % por encima del presupuesto de lo hecho: **SPI 0,88 y CPI 0,92**. Hizo el 49,4 % de la obra (en Bs de presupuesto) cuando la línea base decía 56,3 %, y gastó Bs 10.721.574 en lo que estaba presupuestado en Bs 9.811.958.
 
@@ -93,7 +94,7 @@ Semilla 20261129. Montos en **Bs**; tiempo en **semanas de obra** (horizonte sem
 
 **Por qué con riesgo.** El cronograma de cada partida es su duración más probable, no su mediana, y la cola del riesgo va hacia después: renegociar y acelerar termina a tiempo en el **6,2 %** de las corridas; la mediana y el P80 caen en la semana 74. Elegida solo con el cronograma, renegociar y acelerar pararía en Bs 87.641 de aceleración, con el cronograma en la semana 72 (justo la fecha contractual): costaría Bs 24.785.612 si todo saliera según lo más probable, pero cumpliría en el 2,4 % de las corridas y su costo esperado sería Bs 24.994.404, Bs 14.713 más que el de la recomendada. Llegar a un 80 % de probabilidad de cumplir cuesta Bs 323.138 de aceleración (cronograma en la semana 70) y sube el costo esperado Bs 47.110 sobre el óptimo: un seguro contra la multa.
 
-**Qué la cambiaría.** El quiebre más cercano: si acelerar costara 2,23 veces lo supuesto (+123 %), conviene renegociar el ascensor sin acelerar. Además, si el proveedor del ascensor adelanta la entrega menos de 1,6 semanas (en vez de 6 semanas), conviene acelerar partidas críticas en lugar de renegociar y acelerar; si la multa fuera menor que Bs 4.819 por semana (es Bs 60.000), conviene renegociar el ascensor sin acelerar. Ningún otro supuesto la cambia en el rango probado (ver «Sensibilidad»).
+**Qué la cambiaría.** El quiebre más cercano: si acelerar costara 2,23 veces lo supuesto (+123 %), conviene renegociar el ascensor sin acelerar. Además, con todo ya pagado, si el proveedor adelanta la entrega menos de 2,1 de las 6 semanas negociadas, la decisión cuesta más que no hacer nada; si antes de decidir se sabe que el proveedor adelanta la entrega menos de 1,6 semanas (en vez de 6 semanas), conviene acelerar partidas críticas en lugar de renegociar y acelerar; si la multa fuera menor que Bs 4.819 por semana (es Bs 60.000), conviene renegociar el ascensor sin acelerar. Ningún otro supuesto la cambia en el rango probado (ver «Sensibilidad»).
 <!-- cifras:fin -->
 
 ![Costo de adelantar cada semana y costo final esperado de cada opción](docs/img/decisiones.png)
@@ -494,6 +495,11 @@ promete el proveedor es justo el dato menos seguro). Los **quiebres** dicen con 
 pasa a costar menos o deja de convenir acelerar: si acelerar no paga, «renegociar y acelerar» queda
 igual a «renegociar» y la decisión cambia aunque las dos cuesten lo mismo.
 
+Volver a elegir supone que el supuesto se conoce antes de decidir. Lo que adelanta el proveedor se
+conoce después de pagar, así que se mide también con el **plan fijo**: se paga todo lo decidido y la
+entrega se adelanta menos semanas que las negociadas. Ese quiebre entra en la lista con los demás y
+en el veredicto.
+
 <!-- cifras-sensibilidad:inicio -->
 Moviendo un supuesto a la vez y eligiendo por costo final esperado, «renegociar y acelerar» gana **en 23 de los 24 escenarios**; en otro (multa por semana de atraso: Bs 0) deja de convenir acelerar y queda en «renegociar el ascensor», que cuesta lo mismo (ventaja de Bs 0). Costos finales esperados, en Bs:
 
@@ -540,6 +546,18 @@ Moviendo un supuesto a la vez y eligiendo por costo final esperado, «renegociar
 | Semanas que gana la entrega del ascensor | arriba | sin quiebre en un rango razonable | — |
 
 **El quiebre más cercano:** si acelerar costara 2,23 veces lo supuesto (+123 %), conviene renegociar el ascensor sin acelerar.
+
+**Con el plan ya pagado.** Los quiebres de arriba vuelven a elegir: suponen que el adelanto se conoce antes de decidir. El de la entrega se conoce después. El plan cuesta lo mismo (Bs 208.108) si el proveedor no cumple. Si el proveedor adelanta la entrega menos de 2,1 de las 6 semanas negociadas, **cuesta más que no hacer nada**; si no la adelanta nada, se pierden Bs 208.108. Con menos de 2,9 semanas, habría convenido acelerar partidas críticas sin renegociar. Medido en los mismos 300 futuros de la obra simulada, sin suponer devolución ni multa al proveedor:
+
+| La entrega se adelanta | Ahorro frente a no hacer nada | Frente a acelerar partidas críticas sin renegociar |
+| --- | ---: | ---: |
+| 0 semanas | −Bs 208.108 | −Bs 294.108 |
+| 1 semana | −Bs 108.108 | −Bs 194.108 |
+| 2 semanas | −Bs 8.108 | −Bs 94.108 |
+| 3 semanas | Bs 91.892 | Bs 5.892 |
+| 4 semanas | Bs 189.892 | Bs 103.892 |
+| 5 semanas | Bs 265.892 | Bs 179.892 |
+| 6 semanas (lo negociado) | Bs 305.559 | Bs 219.559 |
 <!-- cifras-sensibilidad:fin -->
 
 ![Sensibilidad de la decisión recomendada](docs/img/sensibilidad.png)
@@ -560,7 +578,8 @@ Moviendo un supuesto a la vez y eligiendo por costo final esperado, «renegociar
 - **La decisión se comprueba contra el mismo mundo que generó la obra.** Simular cada opción en
   otros futuros dice si la cadena CPM + Monte Carlo elige bien bajo las reglas del simulador, no si
   esas reglas son las de una obra real: en el simulador, acelerar multiplica el ritmo sin estorbos
-  entre cuadrillas y la renegociación siempre cumple las semanas prometidas. La comprobación es de la
+  entre cuadrillas y la renegociación cumple las semanas prometidas (qué pasa si no las cumple, con
+  el plan ya pagado, está medido en «Sensibilidad»). La comprobación es de la
   obra del caso en su semana de corte, no de las 200 obras de la validación.
 - **El Monte Carlo trata a cada partida como independiente.** En la obra simulada hay un rendimiento
   común a todas (las mismas cuadrillas, la misma supervisión), así que la dispersión real es mayor:
@@ -597,6 +616,9 @@ Moviendo un supuesto a la vez y eligiendo por costo final esperado, «renegociar
 - **Sin flujo de caja ni costo financiero.** El adelanto al proveedor tiene un costo financiero que
   aquí va dentro del costo de renegociar; no hay curva de pagos, anticipos ni retenciones.
 - **La sensibilidad mueve un supuesto a la vez**, no combinaciones.
+- **El plan fijo no lleva probabilidades.** Dice cuánto se pierde si el proveedor adelanta menos,
+  no qué tan probable es que pase, y no cuenta lo que se recupere con una cláusula de devolución o
+  de multa al proveedor.
 
 <!-- cifras-limites:inicio -->
 **Medido: el ahorro que prometía el Monte Carlo contra el simulado.** Bs 332.460 contra Bs 305.559 (IC 95 %: Bs 296.226 a Bs 314.892): un 9 % más, fuera de ese intervalo. Sin el rango PERT de la entrega confirmada (A26), que en el simulador no tiene cola, el Monte Carlo prometería Bs 282.596: por debajo del intervalo simulado. Ese rango explica el signo de la diferencia, no su tamaño: sin él, el Monte Carlo se pasa para el otro lado, y esa parte no está explicada (ver «La decisión, simulada»).
@@ -637,7 +659,7 @@ make check        # ruff, formato, mypy estricto y pytest
 
 | Comando | Qué escribe |
 |---|---|
-| `python -m obra build` | En `outputs/`: `actividades.csv`, `semanas.csv`, `decisiones.csv`, `aceleracion.csv`, `aceleracion_riesgo.csv`, `montecarlo.csv`, `criticidad.csv`, `validacion.csv`, `validacion_replicas.csv`, `sensibilidad.csv`, `quiebres.csv`, `frontera.csv`, `verificacion.csv`, `aprende.csv`, `aprende_validacion.csv`, `riesgo_partidas.csv` y `resumen.json` |
+| `python -m obra build` | En `outputs/`: `actividades.csv`, `semanas.csv`, `decisiones.csv`, `aceleracion.csv`, `aceleracion_riesgo.csv`, `montecarlo.csv`, `criticidad.csv`, `validacion.csv`, `validacion_replicas.csv`, `sensibilidad.csv`, `quiebres.csv`, `plan_fijo.csv`, `frontera.csv`, `verificacion.csv`, `aprende.csv`, `aprende_validacion.csv`, `riesgo_partidas.csv` y `resumen.json` |
 | `python -m obra report` | `docs/img/*.png`, `outputs/reporte.md` y los bloques de cifras de este README |
 | `python -m obra export-web` | `outputs/web/obra.json` para la página, y compara su forma con la documentada abajo |
 
@@ -778,7 +800,15 @@ sensibilidad: {
   factores: [{ id, nombre, unidad: texto,
                valores: [{ mult, valor: número, ganador: id, ventaja: entero }],
                quiebres: [{ lado: "abajo" | "arriba", rival: id | null, mult, valor: número | null,
-                            en_rango: booleano }] }]
+                            en_rango: booleano }] }],
+  # Agregado en diciembre de 2026: la recomendada ya pagada, con la entrega adelantada menos de lo negociado
+  plan_fijo: null | {                         # null si la recomendada no renegocia
+    actividad: id, negociadas: semanas, costo: entero,     # lo que se paga aunque no se cumpla
+    alternativa: id | null,                   # la mejor opción simulada que no renegocia
+    quiebre: semanas | null,                  # por debajo, cuesta más que no hacer nada
+    quiebre_alternativa: semanas | null,      # por debajo, habría convenido la alternativa
+    casos: [{ semanas, ahorro: entero, ahorro_ic95: [entero, entero],   # frente a no hacer nada
+              ventaja_alternativa: entero | null }] }                   # frente a la alternativa
 }
 
 supuestos: [{ nombre: texto, valor: número | texto | [número], unidad, tipo, donde: texto }]
@@ -827,7 +857,7 @@ titular: {                                    # las cifras de apertura, de la re
   semana_siguiente: { costo_hasta, costo: entero | null,   # Bs por semana esperada: hasta la recomendada y la siguiente
                       valor: entero },        # lo que vale como máximo una semana de atraso
   quiebre: null | { factor: id, nombre: texto, lado: "abajo" | "arriba", rival: id | null,
-                    mult, valor: número | null }           # el quiebre más cercano de la sensibilidad
+                    mult, valor: número | null }           # el quiebre más cercano; factor puede ser semanas_plan_fijo
 }
 brecha: {                                     # por qué el ahorro del Monte Carlo no es el simulado
   semanas_montecarlo, semanas_simuladas: semanas que gana la recomendada (medias),
@@ -876,6 +906,7 @@ src/obra/
   linea_base.py   las reglas de la obra
   validacion.py   la obra hasta el final y las obras de la validación
   sensibilidad.py un supuesto a la vez y quiebres
+  entrega.py      el plan ya pagado, si el proveedor adelanta la entrega menos de lo negociado
   verificacion.py cada decisión aplicada a la obra simulada en otros futuros
   brecha.py       el ahorro del Monte Carlo contra el simulado, y la decisión con lo pendiente escalado
   frontera.py     la frontera costo-plazo y el costo de cada semana

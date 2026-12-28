@@ -150,6 +150,7 @@ def test_el_titular_informa_primero_el_ahorro_simulado(resultado: Resultado) -> 
         "Ahorro frente a no hacer nada",
         "Probabilidad de cumplir el contrato",
         "La semana siguiente",
+        "Si el proveedor no cumple",
         "Qué la cambiaría",
     ]
     # El reporte abre con el mismo titular y el README lo lleva en su bloque.
