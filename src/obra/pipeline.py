@@ -8,7 +8,8 @@
 6. Las dos decisiones (y su combinación): cada punto de las curvas de aceleración se mira con
    el Monte Carlo y se elige el de menor costo final esperado.
 7. El Monte Carlo de cada decisión elegida y de los puntos de las curvas de aceleración.
-8. La referencia sin valor ganado (las reglas de la obra) y la sensibilidad de la decisión.
+8. La referencia sin valor ganado (las reglas de la obra) y la sensibilidad de la decisión, también
+   con el plan ya pagado y un proveedor que adelanta la entrega menos de lo negociado.
 9. Lo nuevo: el pronóstico que aprende del avance (entrenado en otras obras y validado en las de
    la validación), el riesgo de cada partida, la frontera costo-plazo y la comprobación de cada
    decisión simulándola en otros futuros de la obra.
@@ -29,6 +30,7 @@ from obra.brecha import Brecha, Escalada, brecha, escalada
 from obra.config import FLUJO_MONTECARLO, FLUJO_OBRA, Parametros
 from obra.cpm import Programa, calcular
 from obra.decisiones import Decisiones, Evaluar, Valor, decidir, valor_del_tiempo
+from obra.entrega import plan_fijo
 from obra.formato import semana_de
 from obra.frontera import PuntoFrontera, frontera
 from obra.linea_base import LineaBase, linea_base
@@ -162,7 +164,7 @@ def ejecutar(params: Parametros) -> Resultado:
         riesgo=riesgo,
         curvas_riesgo=curvas,
         linea_base=linea_base(ind),
-        sensibilidad=sensibilidad_decision(dec, params, evaluar),
+        sensibilidad=sensibilidad_decision(dec, params, evaluar, plan_fijo(dec, avance, verificacion, params)),
         ajuste=ajuste,
         aprende=pronosticos,
         sensibilidad_partidas=sens,

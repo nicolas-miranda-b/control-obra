@@ -121,7 +121,7 @@ def report(args: argparse.Namespace) -> int:
     dir_salidas.mkdir(parents=True, exist_ok=True)
     ruta_md = dir_salidas / "reporte.md"
     raiz = dir_figuras if dir_figuras.is_absolute() else Path(os.path.relpath(dir_figuras, dir_salidas))
-    ruta_md.write_text(reporte_md(res, figuras, raiz.as_posix()) + "\n", encoding="utf-8")
+    ruta_md.write_text(reporte_md(res, figuras, raiz.as_posix()) + "\n", encoding="utf-8", newline="\n")
     for ruta in [*figuras, ruta_md]:
         print(f"  {ruta}")
     if not _por_defecto(args):

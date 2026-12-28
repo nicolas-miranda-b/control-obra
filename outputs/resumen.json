@@ -210,6 +210,13 @@
       }
     ]
   },
+  "plan_fijo": {
+    "semanas_negociadas": 6.0,
+    "costo_pagado_bs": 208108,
+    "quiebre_semanas": 2.08,
+    "alternativa": "acelerar",
+    "quiebre_alternativa_semanas": 2.94
+  },
   "linea_base": {
     "costo_regla_bs": 20789616,
     "costo_sin_valor_ganado_bs": 19412824,

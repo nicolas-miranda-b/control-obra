@@ -9,3 +9,4 @@ costo_renegociar,Costo de renegociar el ascensor,abajo,,,,Bs,False
 costo_renegociar,Costo de renegociar el ascensor,arriba,,,,Bs,False
 semanas_renegociacion,Semanas que gana la entrega del ascensor,abajo,acelerar,0.2656,1.59,semanas,True
 semanas_renegociacion,Semanas que gana la entrega del ascensor,arriba,,,,semanas,False
+semanas_plan_fijo,"Semanas que gana la entrega del ascensor, con el plan ya pagado",abajo,nada,0.3464,2.08,semanas,True
